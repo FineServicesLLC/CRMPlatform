@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useTransition, type FormEvent } from "react";
 import type { CustomField, FieldValue } from "@/lib/custom-fields";
 import { saveCustomFieldsAction } from "./actions";
 
@@ -79,6 +79,15 @@ function Control({ field, value }: { field: CustomField; value: FieldValue | und
 
 export function CustomFieldsForm({ contactId, fields, values }: Props) {
   const [state, action, pending] = useActionState(saveCustomFieldsAction, {});
+  // Submitting by hand keeps what was typed when the save is refused
+  // (the browser's own form reset would wipe selects and tick boxes).
+  const [, startTransition] = useTransition();
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => action(data));
+  };
+
   const folders = new Map<string, CustomField[]>();
   for (const field of fields) {
     const folder = field.folderName ?? "Additional Info";
@@ -86,7 +95,7 @@ export function CustomFieldsForm({ contactId, fields, values }: Props) {
   }
 
   return (
-    <form action={action} className="flex flex-col gap-2">
+    <form action={action} onSubmit={onSubmit} className="flex flex-col gap-2">
       <input type="hidden" name="id" value={contactId} />
       {[...folders].map(([folder, list]) => (
         <details key={folder} open className="border-t border-line pt-3">

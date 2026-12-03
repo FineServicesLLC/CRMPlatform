@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useTransition, type FormEvent } from "react";
 import { Field } from "@/components/field";
 import type { ContactInput } from "@/lib/contacts";
 import type { ContactFormState } from "./actions";
@@ -14,9 +14,18 @@ type Props = {
 
 export function ContactForm({ action, contactId, initial, submitLabel }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
+  // Submitting by hand keeps what was typed when the save is refused
+  // (the browser's own form reset would wipe selects and tick boxes).
+  const [, startTransition] = useTransition();
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => formAction(data));
+  };
+
   const values = state.values ?? initial ?? {};
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={formAction} onSubmit={onSubmit} className="flex flex-col gap-4">
       {contactId ? <input type="hidden" name="id" value={contactId} /> : null}
       <Field label="First name" name="firstName" autoComplete="off" defaultValue={values.firstName} />
       <Field label="Last name" name="lastName" autoComplete="off" defaultValue={values.lastName} />

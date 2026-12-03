@@ -13,7 +13,7 @@ const GROUPS: Item[][] = [
     { label: "Conversations" },
     { label: "Calendars" },
     { label: "Contacts", href: "/contacts" },
-    { label: "Opportunities" },
+    { label: "Opportunities", href: "/opportunities" },
     { label: "Payments" },
   ],
   [

@@ -203,6 +203,20 @@ export async function listContacts(
   });
 }
 
+/** Names for a "choose a contact" list, alphabetical. */
+export async function listContactOptions(db: Db, actor: Actor): Promise<{ id: string; label: string }[]> {
+  return db.withUser(actor.userId, async (client) => {
+    const result = await client.query(
+      `select id, coalesce(name, email::text, phone, '(no name)') as label
+         from contacts where location_id = $1 and deleted_at is null
+        order by lower(coalesce(name, email::text, phone, '')), id
+        limit 2000`,
+      [actor.locationId],
+    );
+    return result.rows;
+  });
+}
+
 export async function getContact(db: Db, actor: Actor, id: string): Promise<Contact | null> {
   if (!isId(id)) return null;
   return db.withUser(actor.userId, async (client) => {

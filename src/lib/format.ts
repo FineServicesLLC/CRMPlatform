@@ -41,3 +41,7 @@ export function initials(name: string | null): string {
   if (!parts.length) return "?";
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
+
+export function formatMoney(value: number): string {
+  return value.toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
