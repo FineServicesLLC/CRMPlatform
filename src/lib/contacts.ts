@@ -476,6 +476,8 @@ export async function listActivity(db: Db, actor: Actor, contactId: string, limi
          from events e left join users u on u.id = e.actor_id
         where e.location_id = $2
           and exists (select 1 from contacts c where c.id = $1 and c.location_id = $2)
+          -- An import logs every record it brings in; only "created" is history.
+          and (e.payload ->> 'imported' is null or e.type = 'ContactCreate')
           and ((e.object_table in ('contacts', 'contact_tags') and e.object_id = $1)
             or (e.object_table in ('notes', 'tasks')
                 and coalesce(e.payload -> 'new' ->> 'contact_id', e.payload -> 'old' ->> 'contact_id') = $1::text))

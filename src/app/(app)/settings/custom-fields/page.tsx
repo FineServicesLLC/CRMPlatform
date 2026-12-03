@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { FIELD_TYPES, listFields, type FieldObject } from "@/lib/custom-fields";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { SettingsHeader } from "../settings-header";
 import { deleteFieldAction } from "./actions";
 import { NewFieldForm } from "./new-field-form";
 
@@ -13,10 +14,7 @@ const OBJECT_LABELS: Record<FieldObject, string> = { contact: "Contact", opportu
 export default function CustomFieldsPage() {
   return (
     <>
-      <header className="border-b border-line bg-background px-6 py-4">
-        <p className="text-xs text-muted">Settings</p>
-        <h1 className="text-lg font-semibold">Custom fields</h1>
-      </header>
+      <SettingsHeader active="Custom fields" />
       <div className="flex-1 bg-surface p-4 md:p-6">
         <Suspense fallback={<p className="text-sm text-muted">Loading fields…</p>}>
           <Fields />
