@@ -1,13 +1,9 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { Client } from "pg";
+import { migrate } from "../../db/migrate";
 
 const ADMIN_URL =
   process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/postgres";
-
-const ROOT = join(__dirname, "..", "..");
-const MIGRATIONS_DIR = join(ROOT, "supabase", "migrations");
 
 export type TestDb = {
   /** Superuser connection: bypasses row level security, like the service role. */
@@ -29,10 +25,7 @@ export async function createTestDb(): Promise<TestDb> {
   const admin = new Client({ connectionString: url.toString() });
   await admin.connect();
 
-  await admin.query(readFileSync(join(__dirname, "supabase-shim.sql"), "utf8"));
-  for (const file of readdirSync(MIGRATIONS_DIR).sort()) {
-    await admin.query(readFileSync(join(MIGRATIONS_DIR, file), "utf8"));
-  }
+  await migrate(admin);
 
   const as: TestDb["as"] = async (userId, run) => {
     await admin.query("begin");

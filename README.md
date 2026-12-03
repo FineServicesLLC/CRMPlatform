@@ -12,13 +12,13 @@ repository holds the code.
 | Path | What it is |
 | --- | --- |
 | `src/` | The web app (Next.js, TypeScript). |
-| `supabase/migrations/` | The database, as ordered SQL files. Supabase (Postgres) runs them. |
+| `db/migrations/` | The database, as ordered SQL files. They run on any Postgres 16+ host (Neon, Supabase or a plain server). |
 | `tests/` | Automatic checks. They run against a real Postgres database. |
 | `reference/` | The public API specification the data model is measured against. |
 
 ## How correctness is checked
 
-Three test files run on every change:
+Four test files run on every change:
 
 - `tests/conformance.test.ts` compares each table with the reference
   specification. Every field the specification defines must be a column or be
@@ -26,6 +26,9 @@ Three test files run on every change:
 - `tests/security.test.ts` signs in as different people and confirms nobody
   can read or change another business's records, that a user limited to
   "assigned data only" sees only their own, and that every table is protected.
+- `tests/migrations.test.ts` checks that the database can be built from
+  scratch, that building it twice changes nothing, and that it leaves a host's
+  own login functions alone.
 - `tests/records.test.ts` checks the rules on records themselves: phone
   format, re-import without duplicates, pipeline stage rules, and that every
   change is written to the event log.
@@ -45,6 +48,7 @@ npm install
 npm run dev        # the app, at http://localhost:3000
 npm test           # needs Postgres 16+; see below
 npm run lint
+DATABASE_URL=... npm run db:migrate   # bring a database up to date
 npm run typecheck
 ```
 

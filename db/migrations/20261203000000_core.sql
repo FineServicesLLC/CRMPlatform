@@ -633,7 +633,7 @@ create policy opportunity_custom_field_values_member_all
     and exists (select 1 from public.opportunities o where o.id = opportunity_id
       and o.location_id = opportunity_custom_field_values.location_id));
 
--- Supabase grants table access to these roles by default; row level security
+-- Every signed-in request runs as "authenticated"; row level security
 -- above is what limits it. Signed-out visitors get nothing.
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
