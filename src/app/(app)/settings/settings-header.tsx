@@ -3,6 +3,7 @@ import Link from "next/link";
 const TABS = [
   { label: "Custom fields", href: "/settings/custom-fields" },
   { label: "Import", href: "/settings/import" },
+  { label: "Export", href: "/settings/export" },
 ];
 
 export function SettingsHeader({ active }: { active: string }) {
