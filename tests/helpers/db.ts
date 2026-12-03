@@ -1,49 +1,59 @@
 import { randomBytes } from "node:crypto";
-import { Client } from "pg";
+import { Client, type PoolClient } from "pg";
 import { migrate } from "../../db/migrate";
+import { createDb } from "../../src/lib/db";
 
 const ADMIN_URL =
   process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/postgres";
 
 export type TestDb = {
-  /** Superuser connection: bypasses row level security, like the service role. */
+  /**
+   * The database owner's connection, as the app's system jobs use it. It is
+   * not a superuser, the same as on the hosted database.
+   */
   admin: Client;
-  /** Run queries as a signed-in user (or signed out when userId is null). */
-  as: <T>(userId: string | null, run: (client: Client) => Promise<T>) => Promise<T>;
+  /** Run queries as a signed-in user, or as a signed-out visitor when null. */
+  as: <T>(userId: string | null, run: (client: PoolClient) => Promise<T>) => Promise<T>;
   close: () => Promise<void>;
 };
 
-/** Creates a throwaway database and applies every migration to it, in order. */
+/**
+ * Creates a throwaway database owned by a throwaway non-superuser role and
+ * applies every migration to it, the way a hosted database is set up.
+ */
 export async function createTestDb(): Promise<TestDb> {
-  const name = `test_${randomBytes(6).toString("hex")}`;
+  const suffix = randomBytes(6).toString("hex");
+  const name = `test_${suffix}`;
+  const owner = `test_owner_${suffix}`;
+  const password = randomBytes(12).toString("hex");
+
   const server = new Client({ connectionString: ADMIN_URL });
   await server.connect();
-  await server.query(`create database ${name}`);
+  await server.query(`create role ${owner} login createrole password '${password}'`);
+  await server.query(`create database ${name} owner ${owner}`);
 
   const url = new URL(ADMIN_URL);
   url.pathname = `/${name}`;
+  url.username = owner;
+  url.password = password;
+
   const admin = new Client({ connectionString: url.toString() });
   await admin.connect();
-
   await migrate(admin);
+  // The API roles are shared by every database on the test server, so another
+  // test's owner may have created them. The server grants the step-down here;
+  // on a hosted database the migration's own grant does it.
+  await server.query(`grant anon, authenticated to ${owner} with set true, inherit false`);
 
-  const as: TestDb["as"] = async (userId, run) => {
-    await admin.query("begin");
-    try {
-      await admin.query(`set local role ${userId ? "authenticated" : "anon"}`);
-      await admin.query("select set_config('request.jwt.claim.sub', $1, true)", [userId ?? ""]);
-      const result = await run(admin);
-      await admin.query("commit");
-      return result;
-    } catch (error) {
-      await admin.query("rollback");
-      throw error;
-    }
-  };
+  const app = createDb(url.toString());
+  const as: TestDb["as"] = (userId, run) =>
+    userId ? app.withUser(userId, run) : app.asVisitor(run);
 
   const close = async () => {
+    await app.end();
     await admin.end();
     await server.query(`drop database ${name} with (force)`);
+    await server.query(`drop role ${owner}`);
     await server.end();
   };
 
