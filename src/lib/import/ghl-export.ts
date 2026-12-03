@@ -774,8 +774,10 @@ export async function reconcile(db: Db, actor: Actor, plan: ImportPlan): Promise
          from pipeline_stages s
          left join opportunities o on o.pipeline_stage_id = s.id and o.ghl_id = any($2) and o.deleted_at is null
         where s.location_id = $1
+          -- Only the imported pipeline: another pipeline may reuse a stage name.
+          and s.pipeline_id = (select id from pipelines where location_id = $1 and ghl_id = $3)
         group by s.id`,
-      [loc, opportunityIds],
+      [loc, opportunityIds, `export:${plan.pipeline?.name ?? ""}`],
     );
     const found = new Map(stages.rows.map((row) => [row.name as string, row]));
     const dollars = (value: number) => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
