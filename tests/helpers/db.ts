@@ -54,6 +54,14 @@ export async function createTestDb(): Promise<TestDb> {
   const close = async () => {
     await app.end();
     await admin.end();
+    // A closed connection can take a moment to go away on the server. Dropping
+    // the database while one lingers kills it mid-goodbye, which the test
+    // runner reports as an error, so wait for them to leave first.
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const left = await server.query("select count(*)::int as n from pg_stat_activity where datname = $1", [name]);
+      if (left.rows[0].n === 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
     await server.query(`drop database ${name} with (force)`);
     await server.query(`drop role ${owner}`);
     await server.end();
