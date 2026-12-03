@@ -1,0 +1,5 @@
+# Netlify detects Next.js and adds its own adapter; nothing is pinned here.
+# Settings such as the database address are entered in Netlify, never in this file.
+[build]
+  command = "npm run build"
+  publish = ".next"

@@ -15,7 +15,13 @@ describe("migrations", () => {
     const names = (
       await db.admin.query("select name from schema_migrations order by name")
     ).rows.map((r) => r.name);
-    expect(names).toEqual(["20261202000000_platform.sql", "20261203000000_core.sql"]);
+    expect(names).toEqual([
+      "20261202000000_platform.sql",
+      "20261203000000_core.sql",
+      "20261203010000_app_role_membership.sql",
+      "20261203020000_login.sql",
+      "20261203030000_attribution_source.sql",
+    ]);
   });
 
   it("changes nothing when run a second time", async () => {
