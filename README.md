@@ -1,0 +1,54 @@
+# Platform
+
+An all-in-one lead and customer platform for Fine Services LLC: contacts,
+pipeline, two-way messaging, forms, booking, automation and reporting, on
+accounts the business owns.
+
+The plan, feature map and roadmap live in the project's spec document. This
+repository holds the code.
+
+## What is here
+
+| Path | What it is |
+| --- | --- |
+| `src/` | The web app (Next.js, TypeScript). |
+| `supabase/migrations/` | The database, as ordered SQL files. Supabase (Postgres) runs them. |
+| `tests/` | Automatic checks. They run against a real Postgres database. |
+| `reference/` | The public API specification the data model is measured against. |
+
+## How correctness is checked
+
+Three test files run on every change:
+
+- `tests/conformance.test.ts` compares each table with the reference
+  specification. Every field the specification defines must be a column or be
+  listed with the place it lives instead.
+- `tests/security.test.ts` signs in as different people and confirms nobody
+  can read or change another business's records, that a user limited to
+  "assigned data only" sees only their own, and that every table is protected.
+- `tests/records.test.ts` checks the rules on records themselves: phone
+  format, re-import without duplicates, pipeline stage rules, and that every
+  change is written to the event log.
+
+## Running it
+
+```bash
+npm install
+npm run dev        # the app, at http://localhost:3000
+npm test           # needs Postgres 16+; see below
+npm run lint
+npm run typecheck
+```
+
+Tests create and drop their own throwaway databases. They connect with
+`TEST_DATABASE_URL`, which defaults to
+`postgres://postgres:postgres@localhost:5432/postgres`.
+
+## Reference material
+
+`reference/openapi` and `reference/webhook-events` are copied unchanged from
+[GoHighLevel/highlevel-api-docs](https://github.com/GoHighLevel/highlevel-api-docs)
+(commit `0af86a4`, 19 June 2026), which its publisher released under CC0 1.0;
+the licence text is in `reference/LICENSE`. They are used as a data-model
+reference only. This product is independent and is not affiliated with or
+endorsed by HighLevel.
