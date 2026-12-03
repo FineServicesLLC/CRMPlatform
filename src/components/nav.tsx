@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-type Item = { label: string; href?: string };
+type Item = { label: string; href?: string; match?: string };
 
 // The order people already know. Entries without a link are not built yet.
 const GROUPS: Item[][] = [
@@ -26,6 +26,7 @@ const GROUPS: Item[][] = [
     { label: "Reputation" },
     { label: "Reporting" },
   ],
+  [{ label: "Settings", href: "/settings/custom-fields", match: "/settings" }],
 ];
 
 export function Nav() {
@@ -50,7 +51,8 @@ export function Nav() {
                 </span>
               );
             }
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const base = item.match ?? item.href;
+            const active = pathname === base || pathname.startsWith(`${base}/`);
             return (
               <Link
                 key={item.label}

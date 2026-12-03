@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import * as contacts from "@/lib/contacts";
+import { getContactValues, listFields } from "@/lib/custom-fields";
 import { db } from "@/lib/db";
 import { formatDateTime, initials } from "@/lib/format";
 import { requireUser } from "@/lib/session";
@@ -19,6 +20,7 @@ import {
   updateContactAction,
 } from "../actions";
 import { ContactForm } from "../contact-form";
+import { CustomFieldsForm } from "../custom-fields-form";
 import { SectionHeader } from "../section-header";
 import { SmallForm } from "../small-form";
 
@@ -50,6 +52,11 @@ async function ContactView({ params, searchParams }: PageProps<"/contacts/[id]">
   const { id } = await params;
   const contact = await contacts.getContact(db(), actor, id);
   if (!contact) notFound();
+
+  const [fields, values] = await Promise.all([
+    listFields(db(), actor, "contact"),
+    getContactValues(db(), actor, contact.id),
+  ]);
 
   const asked = first((await searchParams).panel);
   const panel: Panel = (PANELS as readonly string[]).includes(asked) ? (asked as Panel) : "activity";
@@ -124,6 +131,8 @@ async function ContactView({ params, searchParams }: PageProps<"/contacts/[id]">
             timezone: contact.timezone ?? "",
           }}
         />
+
+        {fields.length ? <CustomFieldsForm contactId={contact.id} fields={fields} values={values} /> : null}
 
         <details className="mt-4 border-t border-line pt-4 text-sm">
           <summary className="cursor-pointer text-muted">Delete this contact</summary>

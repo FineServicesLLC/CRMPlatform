@@ -3,11 +3,12 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import * as contacts from "@/lib/contacts";
+import { FieldError, setContactValues } from "@/lib/custom-fields";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 
 export type ContactFormState = { error?: string; saved?: boolean; values?: contacts.ContactInput };
-export type SmallFormState = { error?: string };
+export type SmallFormState = { error?: string; saved?: boolean };
 
 const FIELDS = [
   "firstName",
@@ -45,7 +46,7 @@ async function attempt(run: () => Promise<void>): Promise<SmallFormState> {
   try {
     await run();
   } catch (error) {
-    if (error instanceof contacts.ContactError) return { error: error.message };
+    if (error instanceof contacts.ContactError || error instanceof FieldError) return { error: error.message };
     throw error;
   }
   refresh();
@@ -116,4 +117,16 @@ export async function setTaskCompletedAction(form: FormData): Promise<void> {
 export async function deleteTaskAction(form: FormData): Promise<void> {
   await contacts.deleteTask(db(), await actor(), text(form, "taskId"));
   refresh();
+}
+
+/** Saves the custom fields shown on a contact. Inputs are named field:<id>. */
+export async function saveCustomFieldsAction(_previous: SmallFormState, form: FormData): Promise<SmallFormState> {
+  const raw: Record<string, string[]> = {};
+  // A hidden "shown" input per field means unticked checkboxes still clear.
+  for (const id of form.getAll("shown")) if (typeof id === "string") raw[id] = [];
+  for (const [name, value] of form.entries()) {
+    if (name.startsWith("field:") && typeof value === "string") (raw[name.slice(6)] ??= []).push(value);
+  }
+  const result = await attempt(async () => setContactValues(db(), await actor(), text(form, "id"), raw));
+  return result.error ? result : { saved: true };
 }
