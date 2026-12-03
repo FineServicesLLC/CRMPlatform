@@ -6,7 +6,9 @@
   --surface: #f7f7f8;
   --line: #e2e3e7;
   --muted: #62646c;
-  --accent: #1f5fd1;
+  --accent: #0f766e;
+  --rail: #16191d;
+  --rail-text: #c9ccd2;
   --danger: #b42318;
 }
 
@@ -17,6 +19,8 @@
   --color-line: var(--line);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-rail: var(--rail);
+  --color-rail-text: var(--rail-text);
   --color-danger: var(--danger);
 }
 
@@ -27,7 +31,9 @@
     --surface: #141416;
     --line: #2a2b30;
     --muted: #9c9ea6;
-    --accent: #3b7bea;
+    --accent: #14a394;
+    --rail: #0e1013;
+    --rail-text: #c9ccd2;
     --danger: #f97066;
   }
 }
