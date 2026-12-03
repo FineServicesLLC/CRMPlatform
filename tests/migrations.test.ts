@@ -1,0 +1,43 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { migrate } from "../db/migrate";
+import { createTestDb, type TestDb } from "./helpers/db";
+
+let db: TestDb;
+
+beforeAll(async () => {
+  db = await createTestDb();
+});
+
+afterAll(() => db.close());
+
+describe("migrations", () => {
+  it("records every file it applied", async () => {
+    const names = (
+      await db.admin.query("select name from schema_migrations order by name")
+    ).rows.map((r) => r.name);
+    expect(names).toEqual(["20261202000000_platform.sql", "20261203000000_core.sql"]);
+  });
+
+  it("changes nothing when run a second time", async () => {
+    expect(await migrate(db.admin)).toEqual([]);
+  });
+
+  it("keeps a host's own signed-in user lookup instead of replacing it", async () => {
+    // Stand-in for a host such as Supabase that ships its own auth.uid().
+    const hosts = "select '00000000-0000-0000-0000-00000000abcd'::uuid";
+    await db.admin.query(
+      `create or replace function auth.uid() returns uuid language sql stable as $$ ${hosts} $$`,
+    );
+    await db.admin.query("delete from schema_migrations where name like '%_platform.sql'");
+    expect(await migrate(db.admin)).toEqual(["20261202000000_platform.sql"]);
+    const uid = (await db.admin.query("select auth.uid() as uid")).rows[0].uid;
+    expect(uid).toBe("00000000-0000-0000-0000-00000000abcd");
+  });
+
+  it("hides the migration record from signed-in users", async () => {
+    const seen = await db
+      .as("00000000-0000-0000-0000-000000000001", (c) => c.query("select 1 from schema_migrations"))
+      .then((r) => r.rowCount, (error: Error) => error.message);
+    expect(seen === 0 || /permission denied/.test(String(seen))).toBe(true);
+  });
+});
