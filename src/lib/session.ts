@@ -15,7 +15,9 @@ export type CurrentUser = {
 
 /** The signed-in person and the business they work in, or null. */
 export const currentUser = cache(async (): Promise<CurrentUser | null> => {
-  const session = await auth().api.getSession({ headers: await headers() });
+  // Read the request first: nothing below may run while pages are prebuilt.
+  const requestHeaders = await headers();
+  const session = await auth().api.getSession({ headers: requestHeaders });
   if (!session) return null;
 
   // Looked up as that person, so they can only ever resolve a business they
