@@ -1,6 +1,6 @@
 # Platform
 
-An all-in-one lead and customer platform for Fine Services LLC: contacts,
+An all-in-one lead and customer platform for a service business: contacts,
 pipeline, two-way messaging, forms, booking, automation and reporting, on
 accounts the business owns.
 
@@ -29,6 +29,14 @@ Three test files run on every change:
 - `tests/records.test.ts` checks the rules on records themselves: phone
   format, re-import without duplicates, pipeline stage rules, and that every
   change is written to the event log.
+
+## This repository is public
+
+Only code, tests and the public reference specification belong here. Customer
+records, exports from other systems, API keys and `.env` files are never
+committed. `.gitignore` blocks the usual file types, and every change is
+checked by `scripts/check-no-private-data.sh` and a secret scanner. Test data
+is invented.
 
 ## Running it
 

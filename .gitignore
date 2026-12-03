@@ -39,3 +39,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# customer data and exports: never committed
+/data/
+/exports/
+/imports/
+*.csv
+*.xlsx
+*.xls
+*.sql.gz
+*.dump
+*.bundle
