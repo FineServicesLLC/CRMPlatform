@@ -12,6 +12,8 @@ export type TestDb = {
    * not a superuser, the same as on the hosted database.
    */
   admin: Client;
+  /** Connection string for this database, as the app would be given it. */
+  url: string;
   /** Run queries as a signed-in user, or as a signed-out visitor when null. */
   as: <T>(userId: string | null, run: (client: PoolClient) => Promise<T>) => Promise<T>;
   close: () => Promise<void>;
@@ -57,7 +59,7 @@ export async function createTestDb(): Promise<TestDb> {
     await server.end();
   };
 
-  return { admin, as, close };
+  return { admin, url: url.toString(), as, close };
 }
 
 export type Seed = {
@@ -83,9 +85,8 @@ export async function seed(db: TestDb): Promise<Seed> {
   const locationB = await one("insert into locations (name) values ('Location B') returning id");
 
   const person = async (email: string) => {
-    const id = await one("insert into auth.users (email) values ($1) returning id", [email]);
-    await db.admin.query("insert into users (id, email) values ($1, $2)", [id, email]);
-    return id;
+    // The matching staff record in public.users is created by a trigger.
+    return one("insert into auth.users (email) values ($1) returning id", [email]);
   };
   const owner = await person("owner@a.test");
   const rep = await person("rep@a.test");

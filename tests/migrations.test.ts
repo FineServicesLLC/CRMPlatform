@@ -19,6 +19,7 @@ describe("migrations", () => {
       "20261202000000_platform.sql",
       "20261203000000_core.sql",
       "20261203010000_app_role_membership.sql",
+      "20261203020000_login.sql",
     ]);
   });
 
