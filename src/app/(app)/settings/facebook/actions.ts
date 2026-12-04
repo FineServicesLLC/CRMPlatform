@@ -2,7 +2,8 @@
 
 import { refresh } from "next/cache";
 import { db } from "@/lib/db";
-import { FacebookError, removeConnection, retryPending, saveConnection, type Fetcher } from "@/lib/facebook-leads";
+import { choosePage, saveApp, setLeadStage } from "@/lib/facebook-connect";
+import { FacebookError, removeConnection, retryPending, type Fetcher } from "@/lib/facebook-leads";
 import { requireUser } from "@/lib/session";
 
 export type FacebookFormState = { error?: string; saved?: boolean };
@@ -14,23 +15,11 @@ const text = (form: FormData, key: string) => {
   return typeof value === "string" ? value : "";
 };
 
-export async function saveConnectionAction(_previous: FacebookFormState, form: FormData): Promise<FacebookFormState> {
+/** Runs a change and turns "something was wrong" into a message beside the form. */
+async function attempt(run: (actor: { userId: string; locationId: string }) => Promise<void>): Promise<FacebookFormState> {
   const user = await requireUser();
-  // The stage picker sends "pipeline:stage"; blank means contact only.
-  const [pipelineId, stageId] = text(form, "stage").split(":");
   try {
-    await saveConnection(
-      db(),
-      { userId: user.userId, locationId: user.locationId },
-      {
-        pageId: text(form, "pageId"),
-        pageAccessToken: text(form, "pageAccessToken"),
-        appSecret: text(form, "appSecret"),
-        pipelineId: pipelineId || null,
-        stageId: stageId || null,
-      },
-      graph,
-    );
+    await run({ userId: user.userId, locationId: user.locationId });
   } catch (error) {
     if (error instanceof FacebookError) return { error: error.message };
     if (error instanceof Error && /timeout|aborted|fetch failed/i.test(error.message)) {
@@ -40,6 +29,24 @@ export async function saveConnectionAction(_previous: FacebookFormState, form: F
   }
   refresh();
   return { saved: true };
+}
+
+export async function saveAppAction(_previous: FacebookFormState, form: FormData): Promise<FacebookFormState> {
+  return attempt((actor) =>
+    saveApp(db(), actor, { appId: text(form, "appId"), appSecret: text(form, "appSecret"), configId: text(form, "configId") }),
+  );
+}
+
+export async function choosePageAction(_previous: FacebookFormState, form: FormData): Promise<FacebookFormState> {
+  return attempt(async (actor) => {
+    await choosePage(db(), actor, text(form, "pageId"), graph);
+  });
+}
+
+export async function setLeadStageAction(_previous: FacebookFormState, form: FormData): Promise<FacebookFormState> {
+  // The stage picker sends "pipeline:stage"; blank means contact only.
+  const [pipelineId, stageId] = text(form, "stage").split(":");
+  return attempt((actor) => setLeadStage(db(), actor, pipelineId || null, stageId || null));
 }
 
 export async function removeConnectionAction(): Promise<void> {

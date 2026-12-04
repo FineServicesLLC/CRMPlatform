@@ -81,13 +81,23 @@ After that, public sign-up is off.
 Settings, Facebook leads connects one Facebook Page. Meta calls
 `/api/facebook/webhook` when a lead form is submitted; the app stores the
 notice, reads the answers from the Graph API and adds a contact, its ad source,
-a note with the answers and an opportunity on the chosen stage. The Page token
-and app secret are entered on that screen and live only in the database, in a
-table signed-in users cannot read. The screen shows the callback URL and verify
-token to paste into the Meta app (Webhooks, Page, `leadgen`). The Meta app needs
-the `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`,
-`pages_read_engagement` and `ads_management` permissions, and must be Live for
-leads from the public to arrive.
+a note with the answers and an opportunity on the chosen stage.
+
+Connecting: an admin saves the Meta app's ID and secret once, then presses
+Connect with Facebook. `/api/facebook/oauth/start` sends them to Facebook with
+a one-time value held in a cookie; `/api/facebook/oauth/callback` checks that
+value, trades the code for a long-lasting token, reads their Pages and connects
+the Page (asking which one when there are several). The app secret and Page
+tokens live only in the database, in tables signed-in users cannot read, and
+are sent to Meta in a request body or header, never in an address.
+
+In the Meta app: Webhooks, Page, `leadgen` takes the callback URL and verify
+token shown on that screen; Facebook Login for Business, Settings takes the
+redirect address; App settings takes the privacy policy address (`/privacy`,
+a public page whose business details come from the database). The app needs
+`leads_retrieval`, `pages_manage_metadata`, `pages_show_list`,
+`pages_read_engagement` and `ads_management`, and must be published for real
+leads to arrive.
 
 ## Conversations
 
