@@ -20,7 +20,8 @@ import {
 } from "../src/lib/facebook-leads";
 import { createTestDb, seed, type Seed, type TestDb } from "./helpers/db";
 
-const SECRET = "app-secret-for-tests";
+// Made up: the right shape for an app secret, and nothing more.
+const SECRET = "ab".repeat(16);
 const TOKEN = "page-token-for-tests";
 const PAGE = "100200300400";
 
