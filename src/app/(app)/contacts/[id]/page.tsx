@@ -19,6 +19,7 @@ import {
   setTaskCompletedAction,
   updateContactAction,
 } from "../actions";
+import { openConversationAction } from "../../conversations/actions";
 import { ContactForm } from "../contact-form";
 import { CustomFieldsForm } from "../custom-fields-form";
 import { SectionHeader } from "../section-header";
@@ -74,7 +75,13 @@ async function ContactView({ params, searchParams }: PageProps<"/contacts/[id]">
           >
             {initials(contact.name)}
           </span>
-          <h2 className="min-w-0 truncate text-base font-semibold">{contact.name ?? "(no name)"}</h2>
+          <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{contact.name ?? "(no name)"}</h2>
+          <form action={openConversationAction}>
+            <input type="hidden" name="contactId" value={contact.id} />
+            <button type="submit" className="h-8 shrink-0 rounded-md border border-line px-3 text-xs font-medium hover:bg-surface">
+              Message
+            </button>
+          </form>
         </div>
 
         <h3 className="mb-2 mt-5 text-xs font-semibold text-muted">Tags ({contact.tags.length})</h3>

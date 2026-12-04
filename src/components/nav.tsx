@@ -10,7 +10,7 @@ const GROUPS: Item[][] = [
   [
     { label: "Launchpad" },
     { label: "Dashboard" },
-    { label: "Conversations" },
+    { label: "Conversations", href: "/conversations" },
     { label: "Calendars" },
     { label: "Contacts", href: "/contacts" },
     { label: "Opportunities", href: "/opportunities" },
