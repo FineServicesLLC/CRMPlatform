@@ -43,11 +43,14 @@ export function Nav() {
               return (
                 <span
                   key={item.label}
-                  title="Not built yet"
+                  title="Coming soon: this part is still being built"
                   aria-disabled="true"
-                  className="cursor-default whitespace-nowrap rounded-md px-3 py-2 text-rail-text/40"
+                  className="flex cursor-default items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 py-2 text-rail-text/50"
                 >
                   {item.label}
+                  <span className="rounded-full border border-white/15 px-1.5 py-px text-[10px] font-medium uppercase tracking-wide text-rail-text/60">
+                    Soon
+                  </span>
                 </span>
               );
             }

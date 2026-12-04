@@ -2,6 +2,7 @@ import Link from "next/link";
 
 const TABS = [
   { label: "Custom fields", href: "/settings/custom-fields" },
+  { label: "Facebook leads", href: "/settings/facebook" },
   { label: "Import", href: "/settings/import" },
   { label: "Export", href: "/settings/export" },
 ];

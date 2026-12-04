@@ -21,6 +21,7 @@ describe("migrations", () => {
       "20261203010000_app_role_membership.sql",
       "20261203020000_login.sql",
       "20261203030000_attribution_source.sql",
+      "20261204000000_facebook_leads.sql",
     ]);
   });
 

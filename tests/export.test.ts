@@ -70,7 +70,11 @@ describe("one-click export", () => {
         where c.table_schema = 'public' and c.column_name = 'location_id' and t.table_type = 'BASE TABLE'`,
     );
     const all = await exportEverything(db, owner);
-    expect(Object.keys(all.tables).sort()).toEqual([...expected.rows.map((row) => row.table_name), "users"].sort());
+    // Kept out on purpose: they hold a connection's secret keys and its inbox
+    // of raw notices. The leads themselves are exported as contacts and notes.
+    const withheld = ["facebook_connections", "facebook_leads"];
+    const names = expected.rows.map((row) => row.table_name as string).filter((name) => !withheld.includes(name));
+    expect(Object.keys(all.tables).sort()).toEqual([...names, "users"].sort());
     expect(Object.keys(all.tables).length).toBeGreaterThanOrEqual(17);
   });
 

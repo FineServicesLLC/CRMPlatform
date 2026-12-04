@@ -75,3 +75,16 @@ Set these where the app is hosted, never in this repository:
 
 The first visit opens a one-time setup screen that creates the first account.
 After that, public sign-up is off.
+
+## Facebook lead forms
+
+Settings, Facebook leads connects one Facebook Page. Meta calls
+`/api/facebook/webhook` when a lead form is submitted; the app stores the
+notice, reads the answers from the Graph API and adds a contact, its ad source,
+a note with the answers and an opportunity on the chosen stage. The Page token
+and app secret are entered on that screen and live only in the database, in a
+table signed-in users cannot read. The screen shows the callback URL and verify
+token to paste into the Meta app (Webhooks, Page, `leadgen`). The Meta app needs
+the `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`,
+`pages_read_engagement` and `ads_management` permissions, and must be Live for
+leads from the public to arrive.
