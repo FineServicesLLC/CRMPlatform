@@ -70,7 +70,7 @@ endorsed by HighLevel.
 Set these where the app is hosted, never in this repository:
 
 - `DATABASE_URL`: the Postgres connection string.
-- `BETTER_AUTH_SECRET`: a long random value that signs sessions.
+- `BETTER_AUTH_SECRET` (optional): a long random value that signs sessions. Without it the app derives one from `DATABASE_URL`.
 - `BETTER_AUTH_URL`: the app's own address, for example `https://app.example.com`.
 
 The first visit opens a one-time setup screen that creates the first account.
