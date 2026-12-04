@@ -75,3 +75,33 @@ Set these where the app is hosted, never in this repository:
 
 The first visit opens a one-time setup screen that creates the first account.
 After that, public sign-up is off.
+
+## Facebook lead forms
+
+Settings, Facebook leads connects one Facebook Page. Meta calls
+`/api/facebook/webhook` when a lead form is submitted; the app stores the
+notice, reads the answers from the Graph API and adds a contact, its ad source,
+a note with the answers and an opportunity on the chosen stage. The Page token
+and app secret are entered on that screen and live only in the database, in a
+table signed-in users cannot read. The screen shows the callback URL and verify
+token to paste into the Meta app (Webhooks, Page, `leadgen`). The Meta app needs
+the `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`,
+`pages_read_engagement` and `ads_management` permissions, and must be Live for
+leads from the public to arrive.
+
+## Conversations
+
+One thread per contact holds every text, email and internal comment
+(`src/lib/conversations.ts`, screen at `/conversations`).
+
+- Internal comments work now. Texts and emails need a delivery service, and
+  none is connected yet: `configuredSenders()` returns nothing, so sending is
+  refused with a plain message and nothing is saved.
+- A message is saved as `pending` before it leaves, then marked `sent` or
+  `failed` with the reason.
+- Nothing goes to a contact on do not disturb, or one who replied STOP to a
+  text (START turns texts back on).
+- `receiveMessage` files an incoming message under the matching contact,
+  creates the contact when the sender is new, and files a repeat delivery once.
+- The database, not the screen, stops a signed-in person from forging an
+  incoming or already-sent message, and from editing or deleting any message.
