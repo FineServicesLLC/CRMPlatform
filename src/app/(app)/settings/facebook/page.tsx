@@ -2,36 +2,42 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { db } from "@/lib/db";
+import { getApp, redirectUri, siteBase } from "@/lib/facebook-connect";
 import { getConnection, listLeads, verifyToken } from "@/lib/facebook-leads";
 import { formatDateTime } from "@/lib/format";
 import { listPipelines } from "@/lib/opportunities";
 import { requireUser } from "@/lib/session";
 import { SettingsHeader } from "../settings-header";
 import { removeConnectionAction, retryLeadsAction } from "./actions";
-import { ConnectionForm } from "./connection-form";
+import { AppForm, PagePicker, StageForm } from "./forms";
 
 export const metadata: Metadata = { title: "Facebook leads" };
 
 const STATUS: Record<string, string> = { imported: "Added", received: "Waiting", failed: "Needs a retry" };
 
-export default function FacebookPage() {
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
+
+export default function FacebookPage({ searchParams }: PageProps<"/settings/facebook">) {
   return (
     <>
       <SettingsHeader active="Facebook leads" />
       <div className="flex-1 bg-surface p-4 md:p-6">
         <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
-          <Facebook />
+          <Facebook searchParams={searchParams} />
         </Suspense>
       </div>
     </>
   );
 }
 
-async function Facebook() {
+async function Facebook({ searchParams }: Pick<PageProps<"/settings/facebook">, "searchParams">) {
   const user = await requireUser();
   if (user.role !== "admin") return <p className="text-sm text-muted">Only an admin can connect Facebook.</p>;
   const actor = { userId: user.userId, locationId: user.locationId };
-  const [connection, pipelines, leads] = await Promise.all([
+  const params = await searchParams;
+  const outcome = first(params.fb);
+  const [app, connection, pipelines, leads] = await Promise.all([
+    getApp(db(), actor),
     getConnection(db(), actor),
     listPipelines(db(), actor),
     listLeads(db(), actor),
@@ -39,7 +45,8 @@ async function Facebook() {
   const stages = pipelines.flatMap((pipeline) =>
     pipeline.stages.map((stage) => ({ value: `${pipeline.id}:${stage.id}`, label: `${pipeline.name}: ${stage.name}` })),
   );
-  const base = (process.env.BETTER_AUTH_URL ?? "").replace(/\/+$/, "");
+  const base = siteBase();
+  const connectButton = "flex h-10 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-white";
   const waiting = leads.some((lead) => lead.status !== "imported");
 
   return (
@@ -50,30 +57,71 @@ async function Facebook() {
           When someone fills in a lead form on one of your Facebook or Instagram ads, they are added to Contacts within seconds, with the
           ad they came from and their answers.
         </p>
-        {connection ? (
-          <p className="mb-5 rounded-md border border-line bg-surface p-3 text-sm">
-            Connected to <strong>{connection.pageName ?? connection.pageId}</strong>.
+        {outcome === "error" ? (
+          <p role="alert" className="mb-5 rounded-md border border-danger/40 p-3 text-sm text-danger">
+            {first(params.why).slice(0, 400) || "Facebook could not be connected."}
           </p>
         ) : null}
-        <ConnectionForm
-          pageId={connection?.pageId ?? ""}
-          stage={connection?.pipelineId && connection.stageId ? `${connection.pipelineId}:${connection.stageId}` : ""}
-          stages={stages}
-          connected={!!connection}
-        />
+        {outcome === "cancelled" ? (
+          <p role="status" className="mb-5 rounded-md border border-line bg-surface p-3 text-sm">
+            Nothing was connected, because the Facebook window was closed or declined.
+          </p>
+        ) : null}
+
         {connection ? (
-          <form action={removeConnectionAction} className="mt-5 border-t border-line pt-4">
-            <button type="submit" className="text-sm text-muted hover:text-danger">
-              Disconnect Facebook
-            </button>
-          </form>
+          <>
+            <p className="mb-5 rounded-md border border-line bg-surface p-3 text-sm">
+              Connected to <strong>{connection.pageName ?? connection.pageId}</strong>. New leads arrive here on their own.
+            </p>
+            <StageForm
+              stage={connection.pipelineId && connection.stageId ? `${connection.pipelineId}:${connection.stageId}` : ""}
+              stages={stages}
+            />
+          </>
+        ) : null}
+
+        {app && app.pendingPages.length > 0 ? (
+          <div className={connection ? "mt-5 border-t border-line pt-4" : ""}>
+            <PagePicker pages={app.pendingPages} />
+          </div>
+        ) : null}
+
+        {app && !connection && app.pendingPages.length === 0 ? (
+          // A plain link on purpose: this leaves the site for Facebook.
+          <a href="/api/facebook/oauth/start" className={connectButton}>
+            Connect with Facebook
+          </a>
+        ) : null}
+
+        {!app ? <p className="text-sm text-muted">First save your Meta app&apos;s ID and secret, on the right.</p> : null}
+
+        {connection ? (
+          <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-line pt-4">
+            <a href="/api/facebook/oauth/start" className="text-sm text-muted hover:text-foreground">
+              Connect again
+            </a>
+            <form action={removeConnectionAction}>
+              <button type="submit" className="text-sm text-muted hover:text-danger">
+                Disconnect Facebook
+              </button>
+            </form>
+          </div>
         ) : null}
       </section>
 
       <div className="flex flex-col gap-4">
         <section className="rounded-lg border border-line bg-background p-5">
+          <h2 className="text-base font-semibold">Your Meta app</h2>
+          <p className="mb-4 mt-1 text-sm text-muted">Entered once. The secret stays in your database and is never shown again.</p>
+          <AppForm key={app ? "saved" : "new"} appId={app?.appId ?? ""} configId={app?.configId ?? ""} saved={!!app} />
+        </section>
+
+        <section className="rounded-lg border border-line bg-background p-5">
           <h2 className="text-base font-semibold">For the Meta app</h2>
-          <p className="mb-4 mt-1 text-sm text-muted">These two go into the Meta app once, under Webhooks, Page, leadgen.</p>
+          <p className="mb-4 mt-1 text-sm text-muted">
+            The first two go into the Meta app once, under Webhooks, Page, leadgen. The third goes under Facebook Login for Business,
+            Settings, Valid OAuth Redirect URIs.
+          </p>
           <dl className="flex flex-col gap-3 text-sm">
             <div>
               <dt className="font-medium">Callback URL</dt>
@@ -82,6 +130,14 @@ async function Facebook() {
             <div>
               <dt className="font-medium">Verify token</dt>
               <dd className="mt-1 break-all rounded-md bg-surface p-2 font-mono text-xs">{verifyToken(process.env.DATABASE_URL ?? "")}</dd>
+            </div>
+            <div>
+              <dt className="font-medium">Redirect address</dt>
+              <dd className="mt-1 break-all rounded-md bg-surface p-2 font-mono text-xs">{redirectUri()}</dd>
+            </div>
+            <div>
+              <dt className="font-medium">Privacy policy</dt>
+              <dd className="mt-1 break-all rounded-md bg-surface p-2 font-mono text-xs">{`${base}/privacy`}</dd>
             </div>
           </dl>
         </section>

@@ -12,7 +12,7 @@ import type { Db } from "./db";
  * answers and an opportunity on the chosen pipeline stage.
  */
 
-export const GRAPH_VERSION = "v26.0";
+export const GRAPH_VERSION = "v27.0";
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
 const MAX_ATTEMPTS = 8;
 
@@ -167,7 +167,7 @@ export function mapLead(details: LeadDetails): MappedLead {
 
 export type Fetcher = (
   url: string,
-  init: { method?: string; headers: Record<string, string> },
+  init: { method?: string; headers: Record<string, string>; body?: string },
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
 // The token travels in a header, never in the address, so it stays out of logs.
