@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
+import { createHmac } from "node:crypto";
 import { Pool } from "pg";
 
 /**
@@ -9,12 +10,27 @@ import { Pool } from "pg";
  * Public sign-up is off: the first account is created once on the setup
  * screen, and after that only an admin can add people.
  */
+/**
+ * The value that signs session cookies. Set BETTER_AUTH_SECRET to choose it.
+ * Without one it is derived from the database address, which already holds a
+ * long random password that only the host knows, so nobody has to invent and
+ * store a second secret. Changing the database password signs everyone out.
+ */
+export function signingSecret(connectionString: string): string {
+  const chosen = process.env.BETTER_AUTH_SECRET;
+  if (chosen) return chosen;
+  return createHmac("sha256", connectionString)
+    .update("crm-platform session signing v1")
+    .digest("hex");
+}
+
 function build() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is not set");
 
   pool = new Pool({ connectionString, options: "-c search_path=auth" });
   return betterAuth({
+    secret: signingSecret(connectionString),
     database: pool,
     user: { modelName: "users" },
     session: { modelName: "sessions" },
