@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import { isId, type Actor } from "./contacts";
+import { sendFromSystem, type Senders } from "./conversations";
 import type { Db } from "./db";
 
 /**
@@ -549,6 +550,7 @@ async function doStep(
   action: ActionType,
   config: Config,
   now: Date,
+  senders?: Senders,
 ): Promise<string> {
   const location = run.location_id;
   switch (action) {
@@ -615,9 +617,23 @@ async function doStep(
       return `Marked the opportunity ${config.status}`;
     }
     case "send_sms":
-      return "Not sent: texting is not connected yet";
+      return sendFromSystem(
+        client,
+        { locationId: location, contactId: contact.id },
+        { channel: "SMS", body: fillBlanks(String(config.body), contact) },
+        senders,
+      );
     case "send_email":
-      return "Not sent: email sending is not connected yet";
+      return sendFromSystem(
+        client,
+        { locationId: location, contactId: contact.id },
+        {
+          channel: "Email",
+          subject: fillBlanks(String(config.subject), contact),
+          body: fillBlanks(String(config.body), contact),
+        },
+        senders,
+      );
     case "wait":
       return "";
   }
@@ -630,7 +646,10 @@ const STEPS_PER_TICK = 50;
  * as you like and from several places at once: each run is locked while it is
  * worked on, and a run that fails is marked failed without touching the rest.
  */
-export async function runDueWorkflows(db: Db, options: { now?: Date; limit?: number } = {}): Promise<number> {
+export async function runDueWorkflows(
+  db: Db,
+  options: { now?: Date; limit?: number; senders?: Senders } = {},
+): Promise<number> {
   const now = options.now ?? new Date();
   let handled = 0;
   for (; handled < (options.limit ?? 25); handled += 1) {
@@ -682,7 +701,7 @@ export async function runDueWorkflows(db: Db, options: { now?: Date; limit?: num
         try {
           // A step that fails is undone on its own; the steps before it stand.
           await client.query("savepoint step");
-          const result = await doStep(client, run, contact, step.action_type, step.config, now);
+          const result = await doStep(client, run, contact, step.action_type, step.config, now, options.senders);
           await client.query("release savepoint step");
           log.push({ at: now.toISOString(), step: step.position, action: step.action_type, result });
         } catch (error) {

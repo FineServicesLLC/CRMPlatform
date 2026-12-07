@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
+import { channelsOn } from "@/lib/message-services";
 import { requireUser } from "@/lib/session";
 import {
   ACTIONS,
@@ -65,7 +66,11 @@ async function Builder({ params }: Pick<PageProps<"/automation/[id]">, "params">
   const actor = { userId: user.userId, locationId: user.locationId };
   const workflow = await getWorkflow(db(), actor, id);
   if (!workflow) notFound();
-  const [stages, runs] = await Promise.all([stageChoices(db(), actor), listRuns(db(), actor, id)]);
+  const [stages, runs, channels] = await Promise.all([
+    stageChoices(db(), actor),
+    listRuns(db(), actor, id),
+    channelsOn(db(), user.locationId),
+  ]);
   const stageNames = Object.fromEntries(stages.map((stage) => [stage.id, stage.label]));
   const admin = user.role === "admin";
   const on = workflow.status === "published";
@@ -108,8 +113,10 @@ async function Builder({ params }: Pick<PageProps<"/automation/[id]">, "params">
                   </span>
                   <span className="min-w-0 flex-1 break-words">
                     {describeStep(step.action, step.config, stageNames)}
-                    {step.action === "send_sms" || step.action === "send_email" ? (
-                      <span className="block text-xs text-muted">Skipped until texting and email are connected.</span>
+                    {(step.action === "send_sms" && !channels.sms) || (step.action === "send_email" && !channels.email) ? (
+                      <span className="block text-xs text-muted">
+                        Skipped until {step.action === "send_sms" ? "texting" : "email"} is connected in Settings.
+                      </span>
                     ) : null}
                   </span>
                   {admin ? (

@@ -8,6 +8,8 @@ const LINKS = [
   { href: "/tasks", label: "Tasks", detail: "Everything that needs doing" },
   { href: "/automation", label: "Automation", detail: "Workflows that follow up for you" },
   { href: "/reporting", label: "Reporting", detail: "Leads, sources and results" },
+  { href: "/sites", label: "Sites", detail: "Lead forms you can share by link" },
+  { href: "/launchpad", label: "Launchpad", detail: "What is set up and what is left" },
   { href: "/settings/appearance", label: "Settings", detail: "Light or dark, custom fields, Facebook, import and export" },
 ];
 

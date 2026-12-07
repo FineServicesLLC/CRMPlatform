@@ -180,8 +180,8 @@ export function StepFields({ actions, stages }: { actions: Record<string, string
       ) : null}
       {action === "send_sms" || action === "send_email" ? (
         <p className="rounded-md bg-surface p-2 text-xs text-muted">
-          Texting and email are not connected yet. You can add this step now; it is skipped, and says so in the history,
-          until they are.
+          This goes out through the texting or email service connected in Settings. Until one is connected the step is
+          skipped, and the history says so.
         </p>
       ) : null}
     </>

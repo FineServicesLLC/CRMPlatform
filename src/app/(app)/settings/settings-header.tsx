@@ -3,6 +3,7 @@ import Link from "next/link";
 const TABS = [
   { label: "Appearance", href: "/settings/appearance" },
   { label: "Custom fields", href: "/settings/custom-fields" },
+  { label: "Texting and email", href: "/settings/messaging" },
   { label: "Facebook leads", href: "/settings/facebook" },
   { label: "Import", href: "/settings/import" },
   { label: "Export", href: "/settings/export" },

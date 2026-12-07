@@ -8,7 +8,7 @@ type Item = { label: string; href?: string; match?: string; short?: string; phon
 // The order people already know. Entries without a link are not built yet.
 const GROUPS: Item[][] = [
   [
-    { label: "Launchpad" },
+    { label: "Launchpad", href: "/launchpad", phone: false },
     { label: "Dashboard", href: "/dashboard", short: "Home" },
     { label: "Conversations", href: "/conversations", short: "Inbox" },
     { label: "Calendars", href: "/calendars", short: "Calendar" },
@@ -20,7 +20,7 @@ const GROUPS: Item[][] = [
     { label: "AI Agents" },
     { label: "Marketing" },
     { label: "Automation", href: "/automation", phone: false },
-    { label: "Sites" },
+    { label: "Sites", href: "/sites", phone: false },
     { label: "Memberships" },
     { label: "Media Storage" },
     { label: "Reputation" },

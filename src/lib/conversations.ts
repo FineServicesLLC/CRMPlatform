@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { isId, normalizePhone, type Actor } from "./contacts";
 import type { Db } from "./db";
+import { loadSenders, sendersFor } from "./message-services";
 
 /**
  * Conversations: one thread per contact, holding every text, email and
@@ -32,14 +33,8 @@ export type Sender = {
 
 export type Senders = Partial<Record<Channel, Sender>>;
 
-/**
- * The delivery services this installation has connected. None yet: until a
- * texting and an email service are chosen and connected, sending is refused
- * with a plain explanation instead of pretending to send.
- */
-export function configuredSenders(): Senders {
-  return {};
-}
+/** A text written here and sent from the person's own phone. */
+export const OWN_PHONE = "own_phone";
 
 export type ConversationFilter = "all" | "unread" | "starred";
 
@@ -74,6 +69,8 @@ export type Message = {
   to: string | null;
   author: string | null;
   error: string | null;
+  /** Which service carried it; "own_phone" when it left from the person's own phone. */
+  provider: string | null;
   at: Date;
 };
 
@@ -174,17 +171,23 @@ export async function getConversation(db: Db, actor: Actor, id: string): Promise
 }
 
 /** A thread's messages, oldest first. Only the latest `limit` are returned. */
-export async function listMessages(db: Db, actor: Actor, conversationId: string, limit = 200): Promise<Message[]> {
+export async function listMessages(
+  db: Db,
+  actor: Actor,
+  conversationId: string,
+  limit = 200,
+  only?: Channel,
+): Promise<Message[]> {
   if (!isId(conversationId)) return [];
   return db.withUser(actor.userId, async (client) => {
     const result = await client.query(
       `select m.id, m.message_type, m.direction, m.status, m.body, m.subject, m.from_address, m.to_address,
-              coalesce(nullif(u.name, ''), u.email::text) as author, m.error, m.date_added
+              coalesce(nullif(u.name, ''), u.email::text) as author, m.error, m.provider, m.date_added
          from messages m left join users u on u.id = m.user_id
-        where m.conversation_id = $1 and m.location_id = $2
+        where m.conversation_id = $1 and m.location_id = $2 and ($4::text is null or m.message_type = $4)
         order by m.date_added desc, m.id desc
         limit $3`,
-      [conversationId, actor.locationId, Math.min(Math.max(limit, 1), 500)],
+      [conversationId, actor.locationId, Math.min(Math.max(limit, 1), 500), only ? MESSAGE_TYPE[only] : null],
     );
     return result.rows.reverse().map((row) => ({
       id: row.id,
@@ -197,6 +200,7 @@ export async function listMessages(db: Db, actor: Actor, conversationId: string,
       to: row.to_address,
       author: row.author,
       error: row.error,
+      provider: row.provider,
       at: row.date_added,
     }));
   });
@@ -278,7 +282,7 @@ export async function sendMessage(
   actor: Actor,
   conversationId: string,
   input: Outgoing,
-  senders: Senders = configuredSenders(),
+  given?: Senders,
 ): Promise<{ id: string; status: "sent" | "failed"; error?: string }> {
   const { channel } = input;
   if (channel !== "SMS" && channel !== "Email") throw new ConversationError("Choose text or email.");
@@ -286,6 +290,7 @@ export async function sendMessage(
   const subject = channel === "Email" ? (input.subject ?? "").trim().slice(0, 300) : "";
   if (channel === "Email" && !subject) throw new ConversationError("Give the email a subject.");
 
+  const senders = given ?? (await sendersFor(db, actor.locationId));
   const sender = senders[channel];
   if (!sender) {
     throw new ConversationError(
@@ -342,6 +347,87 @@ export async function sendMessage(
     );
     return { id: saved.id, status: "failed", error: reason };
   }
+}
+
+/**
+ * Keeps a record of a text the person is sending from their own phone. The
+ * app only hands the words to the phone's texting app, so the record says
+ * exactly that and never claims a delivery it cannot see.
+ */
+export async function logPhoneText(db: Db, actor: Actor, conversationId: string, rawBody: string): Promise<{ id: string; to: string }> {
+  const body = cleanBody(rawBody, SMS_LIMIT);
+  const saved = await db.withUser(actor.userId, async (client) => {
+    const thread = await findConversation(client, actor, conversationId);
+    if (!thread) throw new ConversationError("That conversation was not found.");
+    if (thread.blocked.includes("SMS")) {
+      throw new ConversationError(
+        thread.dnd ? "This contact is on do not disturb." : "This contact has opted out of texts.",
+      );
+    }
+    if (!thread.phone) throw new ConversationError("This contact has no phone number.");
+    const result = await client.query(
+      `insert into messages
+         (location_id, conversation_id, contact_id, message_type, direction, status, body, to_address, user_id)
+       values ($1, $2, $3, 'TYPE_SMS', 'outbound', 'pending', $4, $5, $6) returning id`,
+      [actor.locationId, thread.id, thread.contactId, body, thread.phone, actor.userId],
+    );
+    return { id: result.rows[0].id as string, to: thread.phone };
+  });
+  // People may only add a message as "pending"; the system marks where it went.
+  await db.asSystem((client) =>
+    client.query("update messages set status = 'sent', provider = $2 where id = $1", [saved.id, OWN_PHONE]),
+  );
+  return saved;
+}
+
+/**
+ * Sends a text or an email on the business's behalf with no person behind it,
+ * for a workflow step. Runs on the caller's connection, which must already be
+ * the system's. Returns one line saying what happened.
+ */
+export async function sendFromSystem(
+  client: PoolClient,
+  target: { locationId: string; contactId: string },
+  input: Outgoing,
+  given?: Senders,
+): Promise<string> {
+  const { channel } = input;
+  const noun = channel === "SMS" ? "text" : "email";
+  const sender = (given ?? (await loadSenders(client, target.locationId)))[channel];
+  if (!sender) return channel === "SMS" ? "Not sent: texting is not connected yet" : "Not sent: email sending is not connected yet";
+  const body = input.body.replace(/\r\n/g, "\n").trim().slice(0, channel === "SMS" ? SMS_LIMIT : BODY_LIMIT);
+  const subject = channel === "Email" ? (input.subject ?? "").trim().slice(0, 300) : "";
+  if (!body || (channel === "Email" && !subject)) return `Not sent: the ${noun} was empty`;
+
+  const found = await client.query(
+    "select phone, email::text as email, dnd, dnd_settings from contacts where id = $1 and location_id = $2 and deleted_at is null",
+    [target.contactId, target.locationId],
+  );
+  const contact = found.rows[0];
+  if (!contact) return "Not sent: the contact no longer exists";
+  if (contact.dnd || blockedStatus((contact.dnd_settings ?? {})[channel])) return `Not sent: this contact has opted out of ${noun}s`;
+  const to = (channel === "SMS" ? contact.phone : contact.email) as string | null;
+  if (!to) return channel === "SMS" ? "Not sent: this contact has no phone number" : "Not sent: this contact has no email address";
+
+  const conversationId = await ensureConversation(client, target.locationId, target.contactId);
+  const saved = await client.query(
+    `insert into messages
+       (location_id, conversation_id, contact_id, message_type, direction, status, body, subject,
+        from_address, to_address, source, provider)
+     values ($1, $2, $3, $4, 'outbound', 'pending', $5, $6, $7, $8, 'workflow', $9) returning id`,
+    [target.locationId, conversationId, target.contactId, MESSAGE_TYPE[channel], body, subject || null, sender.from, to, sender.provider],
+  );
+  const id = saved.rows[0].id as string;
+  let receipt: string;
+  try {
+    receipt = (await sender.send({ to, from: sender.from, subject: subject || null, body })).id;
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : String(error)).slice(0, 500);
+    await client.query("update messages set status = 'failed', error = $2 where id = $1", [id, reason]);
+    return `Not sent: ${reason}`;
+  }
+  await client.query("update messages set status = 'sent', provider_message_id = $2 where id = $1", [id, receipt]);
+  return channel === "SMS" ? "Sent a text" : "Sent an email";
 }
 
 // ------------------------------------------------------------ from outside
