@@ -40,8 +40,7 @@ async function Messaging() {
         <h2 className="text-base font-semibold">Texting (Quo)</h2>
         <p className="mb-5 mt-1 text-sm text-muted">
           Connect your Quo number and texts go out and come back inside Conversations, and workflows can text for you. Quo charges 1
-          cent per text from prepaid credits. Without it, everyone still gets a &ldquo;Text from my phone&rdquo; button that uses their
-          own phone.
+          cent per text from prepaid credits.
         </p>
         {quo.number ? (
           <p className={on}>

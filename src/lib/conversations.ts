@@ -33,9 +33,6 @@ export type Sender = {
 
 export type Senders = Partial<Record<Channel, Sender>>;
 
-/** A text written here and sent from the person's own phone. */
-export const OWN_PHONE = "own_phone";
-
 export type ConversationFilter = "all" | "unread" | "starred";
 
 export type ConversationSummary = {
@@ -69,7 +66,7 @@ export type Message = {
   to: string | null;
   author: string | null;
   error: string | null;
-  /** Which service carried it; "own_phone" when it left from the person's own phone. */
+  /** Which service carried it. */
   provider: string | null;
   at: Date;
 };
@@ -347,37 +344,6 @@ export async function sendMessage(
     );
     return { id: saved.id, status: "failed", error: reason };
   }
-}
-
-/**
- * Keeps a record of a text the person is sending from their own phone. The
- * app only hands the words to the phone's texting app, so the record says
- * exactly that and never claims a delivery it cannot see.
- */
-export async function logPhoneText(db: Db, actor: Actor, conversationId: string, rawBody: string): Promise<{ id: string; to: string }> {
-  const body = cleanBody(rawBody, SMS_LIMIT);
-  const saved = await db.withUser(actor.userId, async (client) => {
-    const thread = await findConversation(client, actor, conversationId);
-    if (!thread) throw new ConversationError("That conversation was not found.");
-    if (thread.blocked.includes("SMS")) {
-      throw new ConversationError(
-        thread.dnd ? "This contact is on do not disturb." : "This contact has opted out of texts.",
-      );
-    }
-    if (!thread.phone) throw new ConversationError("This contact has no phone number.");
-    const result = await client.query(
-      `insert into messages
-         (location_id, conversation_id, contact_id, message_type, direction, status, body, to_address, user_id)
-       values ($1, $2, $3, 'TYPE_SMS', 'outbound', 'pending', $4, $5, $6) returning id`,
-      [actor.locationId, thread.id, thread.contactId, body, thread.phone, actor.userId],
-    );
-    return { id: result.rows[0].id as string, to: thread.phone };
-  });
-  // People may only add a message as "pending"; the system marks where it went.
-  await db.asSystem((client) =>
-    client.query("update messages set status = 'sent', provider = $2 where id = $1", [saved.id, OWN_PHONE]),
-  );
-  return saved;
 }
 
 /**

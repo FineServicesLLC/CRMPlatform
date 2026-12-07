@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition, type FormEvent } from "react";
-import { logPhoneTextAction, sendAction, type ComposerState } from "./actions";
+import { sendAction, type ComposerState } from "./actions";
 
 export type Mode = "sms" | "email" | "comment";
 
@@ -76,61 +76,5 @@ function Body({ mode, blocked, error, pending }: { mode: Mode; blocked: boolean;
         </button>
       </div>
     </>
-  );
-}
-
-/**
- * Shown on the Text tab when no texting service is connected: write the text
- * here, and the button hands it to the phone's own texting app with the
- * number filled in. A copy is kept in the thread.
- */
-export function PhoneText({ conversationId, phone, admin }: { conversationId: string; phone: string; admin: boolean }) {
-  const [body, setBody] = useState("");
-  const [error, setError] = useState("");
-  const [, startTransition] = useTransition();
-  const draft = body.trim();
-  // "?&body=" is the one spelling both iPhone and Android accept.
-  const href = `sms:${phone}${draft ? `?&body=${encodeURIComponent(draft)}` : ""}`;
-
-  // The link itself opens the texting app; this only keeps the record, so a
-  // slow connection can never stop the text from opening.
-  const onClick = () => {
-    setError("");
-    startTransition(async () => {
-      const result = await logPhoneTextAction(conversationId, draft);
-      if (result.error) setError(result.error);
-      else setBody("");
-    });
-  };
-
-  return (
-    <div className="border-t border-line bg-background p-3">
-      <textarea
-        rows={3}
-        value={body}
-        maxLength={SMS_LIMIT}
-        onChange={(event) => setBody(event.target.value)}
-        aria-label="Message"
-        placeholder="Write a text"
-        className={`${fieldClass} resize-y`}
-      />
-      <a
-        href={href}
-        onClick={onClick}
-        className="mt-2 flex h-12 w-full items-center justify-center rounded-md bg-accent px-4 text-base font-semibold text-white"
-      >
-        Text from my phone
-      </a>
-      {error ? (
-        <p role="alert" className="mt-2 text-sm text-danger">
-          {error}
-        </p>
-      ) : null}
-      <p className="mt-2 text-xs text-muted">
-        Opens your phone&rsquo;s texting app with this message ready to send from your own number. A copy is kept here; replies
-        come to your phone.
-        {admin ? " To text and get replies inside the app, connect Quo in Settings." : ""}
-      </p>
-    </div>
   );
 }

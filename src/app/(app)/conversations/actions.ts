@@ -45,18 +45,6 @@ export async function sendAction(_previous: ComposerState, form: FormData): Prom
   return { sent: Date.now() };
 }
 
-/** Keeps a copy of a text that is being sent from the person's own phone. */
-export async function logPhoneTextAction(id: string, body: string): Promise<{ error?: string }> {
-  try {
-    await inbox.logPhoneText(db(), await actor(), id, body.trim() || "(Written on the phone)");
-  } catch (error) {
-    if (error instanceof inbox.ConversationError) return { error: error.message };
-    throw error;
-  }
-  refresh();
-  return {};
-}
-
 /** Opens the contact's thread, starting one if needed. */
 export async function openConversationAction(form: FormData): Promise<void> {
   let id: string;

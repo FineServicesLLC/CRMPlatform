@@ -79,9 +79,9 @@ export async function getSetup(db: Db, actor: Actor): Promise<SetupStep[]> {
     {
       key: "texting",
       title: "Connect texting",
-      why: "Text customers and get their replies inside the app, and let workflows text for you. Until then, the Text button uses your own phone.",
+      why: "Text customers and get their replies inside the app, and let workflows text for you.",
       done: channels.sms,
-      detail: channels.sms ? "Connected" : "Using your own phone for now",
+      detail: channels.sms ? "Connected" : "",
       href: "/settings/messaging",
       action: channels.sms ? "Open" : "Connect Quo",
     },

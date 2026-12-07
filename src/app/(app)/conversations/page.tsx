@@ -9,7 +9,7 @@ import { formatAgo, formatDate, formatTime, initials } from "@/lib/format";
 import { channelsOn, type ChannelsOn } from "@/lib/message-services";
 import { requireUser } from "@/lib/session";
 import { markUnreadAction, openConversationAction, setStarredAction } from "./actions";
-import { Composer, PhoneText } from "./composer";
+import { Composer } from "./composer";
 import { ThreadView } from "./thread-view";
 
 export const metadata: Metadata = { title: "Conversations" };
@@ -322,11 +322,7 @@ function Thread({
                       KIND[message.type] ?? "Message",
                       outbound ? message.author : null,
                       formatTime(message.at, timeZone),
-                      internal || !outbound
-                        ? null
-                        : message.provider === inbox.OWN_PHONE
-                          ? "From your own phone"
-                          : (STATUS[message.status] ?? message.status),
+                      internal || !outbound ? null : (STATUS[message.status] ?? message.status),
                       failed ? message.error : null,
                     ]
                       .filter(Boolean)
@@ -339,8 +335,23 @@ function Thread({
         </ol>
       </ThreadView>
 
-      {view === "text" && !channels.sms && !textRefusal && chosen.phone ? (
-        <PhoneText conversationId={chosen.id} phone={chosen.phone} admin={admin} />
+      {view === "text" && !channels.sms ? (
+        <div className="border-t border-line bg-background p-4">
+          <p className="text-sm font-semibold">Texting is not connected yet.</p>
+          <p className="mt-1 text-sm text-muted">
+            Connect your Quo number and you can text this person, and get their replies, right here.
+          </p>
+          {admin ? (
+            <Link
+              href="/settings/messaging"
+              className="mt-3 flex h-11 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-white"
+            >
+              Connect texting in Settings
+            </Link>
+          ) : (
+            <p className="mt-2 text-sm text-muted">An admin can connect it in Settings.</p>
+          )}
+        </div>
       ) : (
         <Composer
           key={view}

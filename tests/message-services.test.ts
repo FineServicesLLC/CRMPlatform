@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createContact, setDnd, type Actor } from "../src/lib/contacts";
-import { listMessages, logPhoneText, openConversation, sendFromSystem, sendMessage } from "../src/lib/conversations";
+import { listMessages, openConversation, sendFromSystem, sendMessage } from "../src/lib/conversations";
 import { createDb, type Db } from "../src/lib/db";
 import {
   channelsOn,
@@ -85,21 +85,6 @@ describe("before anything is connected", () => {
     await expect(sendMessage(db, owner, id, { channel: "SMS", body: "Hi" })).rejects.toThrow(/Texting is not connected yet/);
   });
 
-  it("keeps a copy of a text sent from the person's own phone, and never calls it delivered", async () => {
-    const id = await openConversation(db, owner, ada);
-    const logged = await logPhoneText(db, owner, id, "On my way, 10 minutes out.");
-    expect(logged.to).toBe("+13125550100");
-    const texts = await listMessages(db, owner, id, 200, "SMS");
-    expect(texts.at(-1)).toMatchObject({ body: "On my way, 10 minutes out.", provider: "own_phone", status: "sent", direction: "outbound" });
-    expect(await listMessages(db, owner, id, 200, "Email")).toEqual([]);
-  });
-
-  it("will not hand a text to the phone for someone on do not disturb", async () => {
-    const quiet = await createContact(db, owner, { firstName: "Quiet", phone: "3125550111" });
-    await setDnd(db, owner, quiet, true);
-    const id = await openConversation(db, owner, quiet);
-    await expect(logPhoneText(db, owner, id, "Hello")).rejects.toThrow(/do not disturb/);
-  });
 });
 
 describe("connecting Quo", () => {
