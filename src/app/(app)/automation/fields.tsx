@@ -95,6 +95,50 @@ export function TriggerFields({
 }
 
 /** "Then do this": the kind of step and what that kind needs. */
+function AiFields({ blanks }: { blanks: React.ReactNode }) {
+  const [deliver, setDeliver] = useState("sms");
+  return (
+    <>
+      <label className={labelClass}>
+        Which AI
+        <select name="provider" defaultValue="claude" className={inputClass}>
+          <option value="claude">Claude</option>
+          <option value="chatgpt">ChatGPT</option>
+        </select>
+      </label>
+      <label className={labelClass}>
+        What it does with the message
+        <select name="deliver" value={deliver} onChange={(event) => setDeliver(event.target.value)} className={inputClass}>
+          <option value="sms">Send it as a text</option>
+          <option value="email">Send it as an email</option>
+          <option value="note">Save it as a note for my team to review</option>
+        </select>
+      </label>
+      {deliver === "email" ? (
+        <label className={labelClass}>
+          Subject
+          <input name="subject" autoComplete="off" className={inputClass} />
+          {blanks}
+        </label>
+      ) : null}
+      <label className={labelClass}>
+        What should the message do
+        <textarea
+          name="instruction"
+          rows={4}
+          placeholder="Thank them for asking about a garage floor and ask what day works for a free estimate."
+          className={`${inputClass} h-auto py-2`}
+        />
+      </label>
+      <p className="rounded-md bg-surface p-2 text-xs text-muted">
+        The AI writes a fresh message for each contact from their name, tags and recent messages. It uses the Claude or
+        ChatGPT account connected in Settings, Integrations. Until one is connected the step is skipped, and the history
+        says so. Start with &quot;Save it as a note&quot; to see what it writes before letting it send.
+      </p>
+    </>
+  );
+}
+
 export function StepFields({ actions, stages }: { actions: Record<string, string>; stages: Choice[] }) {
   const [action, setAction] = useState("create_task");
   const blanks = (
@@ -178,9 +222,10 @@ export function StepFields({ actions, stages }: { actions: Record<string, string
           </label>
         </>
       ) : null}
+      {action === "ai_message" ? <AiFields blanks={blanks} /> : null}
       {action === "send_sms" || action === "send_email" ? (
         <p className="rounded-md bg-surface p-2 text-xs text-muted">
-          This goes out through the texting or email service connected in Settings. Until one is connected the step is
+          This goes out through your Quo number or your connected mailbox. Until one is connected in Settings the step is
           skipped, and the history says so.
         </p>
       ) : null}

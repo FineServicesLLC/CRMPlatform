@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
-import { channelsOn } from "@/lib/message-services";
+import { getAiSettings, isAiProvider, type AiSettings } from "@/lib/ai";
+import { channelsOn, type ChannelsOn } from "@/lib/message-services";
 import { requireUser } from "@/lib/session";
 import {
   ACTIONS,
@@ -15,6 +16,7 @@ import {
   listRuns,
   stageChoices,
   TRIGGERS,
+  type Config,
   type Run,
 } from "@/lib/workflows";
 import {
@@ -60,16 +62,30 @@ const RUN_LABEL: Record<Run["status"], string> = {
   stopped: "Stopped",
 };
 
+/** Says why an AI step would be skipped right now, if it would. */
+function AiNote({ config, ai, channels }: { config: Config; ai: AiSettings; channels: ChannelsOn }) {
+  const provider = String(config.provider);
+  const why = !ai.pro
+    ? "Skipped until this business is on the Pro plan."
+    : !isAiProvider(provider) || !ai.connected[provider]
+      ? `Skipped until ${provider === "chatgpt" ? "ChatGPT" : "Claude"} is connected in Settings, Integrations.`
+      : (config.deliver === "sms" && !channels.sms) || (config.deliver === "email" && !channels.email)
+        ? `Written but not sent until ${config.deliver === "sms" ? "texting" : "email"} is connected in Settings.`
+        : null;
+  return why ? <span className="block text-xs text-muted">{why}</span> : null;
+}
+
 async function Builder({ params }: Pick<PageProps<"/automation/[id]">, "params">) {
   const user = await requireUser();
   const { id } = await params;
   const actor = { userId: user.userId, locationId: user.locationId };
   const workflow = await getWorkflow(db(), actor, id);
   if (!workflow) notFound();
-  const [stages, runs, channels] = await Promise.all([
+  const [stages, runs, channels, ai] = await Promise.all([
     stageChoices(db(), actor),
     listRuns(db(), actor, id),
     channelsOn(db(), user.locationId),
+    getAiSettings(db(), user.locationId),
   ]);
   const stageNames = Object.fromEntries(stages.map((stage) => [stage.id, stage.label]));
   const admin = user.role === "admin";
@@ -118,6 +134,7 @@ async function Builder({ params }: Pick<PageProps<"/automation/[id]">, "params">
                         Skipped until {step.action === "send_sms" ? "texting" : "email"} is connected in Settings.
                       </span>
                     ) : null}
+                    {step.action === "ai_message" ? <AiNote config={step.config} ai={ai} channels={channels} /> : null}
                   </span>
                   {admin ? (
                     <span className="flex shrink-0 gap-1">

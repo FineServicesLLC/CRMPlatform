@@ -28,6 +28,7 @@ describe("migrations", () => {
       "20261207010000_workflows.sql",
       "20261207020000_forms.sql",
       "20261207030000_message_services.sql",
+      "20261207040000_integrations.sql",
     ]);
   });
 

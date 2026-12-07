@@ -12,6 +12,7 @@
     "db:migrate": "tsx db/migrate.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "better-auth": "^1.7.29",
     "next": "16.5.0",
     "pg": "^8.23.1",
