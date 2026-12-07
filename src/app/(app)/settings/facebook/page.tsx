@@ -93,7 +93,7 @@ async function Facebook({ searchParams }: Pick<PageProps<"/settings/facebook">, 
           </a>
         ) : null}
 
-        {!app ? <p className="text-sm text-muted">First save your Meta app&apos;s ID and secret, on the right.</p> : null}
+        {!app ? <p className="text-sm text-muted">Facebook is not switched on for this site yet.</p> : null}
 
         {connection ? (
           <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-line pt-4">
@@ -110,37 +110,44 @@ async function Facebook({ searchParams }: Pick<PageProps<"/settings/facebook">, 
       </section>
 
       <div className="flex flex-col gap-4">
-        <section className="rounded-lg border border-line bg-background p-5">
-          <h2 className="text-base font-semibold">Your Meta app</h2>
-          <p className="mb-4 mt-1 text-sm text-muted">Entered once. The secret stays in your database and is never shown again.</p>
-          <AppForm key={app ? "saved" : "new"} appId={app?.appId ?? ""} configId={app?.configId ?? ""} saved={!!app} />
-        </section>
+        {app?.platform ? null : (
+          <details className="rounded-lg border border-line bg-background p-5" open={!app}>
+            <summary className="cursor-pointer text-sm font-semibold">Site owner setup (one time, not for customers)</summary>
+            <div className="mt-4 flex flex-col gap-4">
+        <section>
+              <h2 className="text-base font-semibold">Your Meta app</h2>
+              <p className="mb-4 mt-1 text-sm text-muted">Entered once. The secret stays in your database and is never shown again.</p>
+              <AppForm key={app ? "saved" : "new"} appId={app?.appId ?? ""} configId={app?.configId ?? ""} saved={!!app} />
+              </section>
 
-        <section className="rounded-lg border border-line bg-background p-5">
-          <h2 className="text-base font-semibold">For the Meta app</h2>
-          <p className="mb-4 mt-1 text-sm text-muted">
-            The first two go into the Meta app once, under Webhooks, Page, leadgen. The third goes under Facebook Login for Business,
-            Settings, Valid OAuth Redirect URIs.
-          </p>
-          <dl className="flex flex-col gap-3 text-sm">
-            <div>
-              <dt className="font-medium">Callback URL</dt>
-              <dd className="mt-1 break-all rounded-md bg-surface p-2 font-mono text-xs">{`${base}/api/facebook/webhook`}</dd>
+              <section>
+                <h2 className="text-base font-semibold">For the Meta app</h2>
+              <p className="mb-4 mt-1 text-sm text-muted">
+                The first two go into the Meta app once, under Webhooks, Page, leadgen. The third goes under Facebook Login for Business,
+                Settings, Valid OAuth Redirect URIs.
+              </p>
+              <dl className="flex flex-col gap-3 text-sm">
+                <div>
+                  <dt className="font-medium">Callback URL</dt>
+                  <dd className="mt-1 break-all rounded-md bg-surface p-2 font-mono text-xs">{`${base}/api/facebook/webhook`}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium">Verify token</dt>
+                  <dd className="mt-1 break-all rounded-md bg-surface p-2 font-mono text-xs">{verifyToken(process.env.DATABASE_URL ?? "")}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium">Redirect address</dt>
+                  <dd className="mt-1 break-all rounded-md bg-surface p-2 font-mono text-xs">{redirectUri()}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium">Privacy policy</dt>
+                  <dd className="mt-1 break-all rounded-md bg-surface p-2 font-mono text-xs">{`${base}/privacy`}</dd>
+                </div>
+              </dl>
+            </section>
             </div>
-            <div>
-              <dt className="font-medium">Verify token</dt>
-              <dd className="mt-1 break-all rounded-md bg-surface p-2 font-mono text-xs">{verifyToken(process.env.DATABASE_URL ?? "")}</dd>
-            </div>
-            <div>
-              <dt className="font-medium">Redirect address</dt>
-              <dd className="mt-1 break-all rounded-md bg-surface p-2 font-mono text-xs">{redirectUri()}</dd>
-            </div>
-            <div>
-              <dt className="font-medium">Privacy policy</dt>
-              <dd className="mt-1 break-all rounded-md bg-surface p-2 font-mono text-xs">{`${base}/privacy`}</dd>
-            </div>
-          </dl>
-        </section>
+          </details>
+        )}
 
         <section className="rounded-lg border border-line bg-background p-5">
           <div className="mb-3 flex items-center justify-between gap-3">

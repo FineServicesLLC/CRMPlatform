@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AI_PROVIDERS, getAiSettings, type AiProvider } from "@/lib/ai";
 import { formatPhone } from "@/lib/contacts";
+import { getApp } from "@/lib/facebook-connect";
+import { getConnection } from "@/lib/facebook-leads";
 import { db } from "@/lib/db";
 import { appKeys, getMailbox, PROVIDERS, type Provider } from "@/lib/mailboxes";
 import { getServiceSettings } from "@/lib/message-services";
@@ -39,10 +41,13 @@ async function Integrations({ searchParams }: Pick<PageProps<"/settings/integrat
   const user = await requireUser();
   if (user.role !== "admin") return <p className="text-sm text-muted">Only an admin can connect outside accounts.</p>;
   const params = await searchParams;
-  const [mailbox, ai, services] = await Promise.all([
+  const actor = { userId: user.userId, locationId: user.locationId };
+  const [mailbox, ai, services, facebook, facebookApp] = await Promise.all([
     getMailbox(db(), user.locationId),
     getAiSettings(db(), user.locationId),
-    getServiceSettings(db(), { userId: user.userId, locationId: user.locationId }),
+    getServiceSettings(db(), actor),
+    getConnection(db(), actor),
+    getApp(db(), actor),
   ]);
   const result = first(params.mailbox);
   const backupEmail = services.email.keySaved && Boolean(services.email.from);
@@ -143,10 +148,21 @@ async function Integrations({ searchParams }: Pick<PageProps<"/settings/integrat
         </section>
         <section className={card} aria-label="Facebook">
           <h3 className="text-base font-semibold">Facebook lead ads</h3>
-          <p className="mb-4 mt-1 text-sm text-muted">Leads from Facebook and Instagram ads arrive in Contacts on their own.</p>
-          <Link href="/settings/facebook" className={`${quiet} mt-auto flex w-fit items-center`}>
-            Open
-          </Link>
+          <p className="mb-4 mt-1 text-sm text-muted">
+            {facebook
+              ? `Connected to ${facebook.pageName ?? "your Page"}. New leads arrive in Contacts on their own.`
+              : "Leads from Facebook and Instagram ads arrive in Contacts on their own."}
+          </p>
+          {facebook || !facebookApp || facebookApp.pendingPages.length > 0 ? (
+            <Link href="/settings/facebook" className={`${quiet} mt-auto flex w-fit items-center`}>
+              {facebook ? "Manage" : facebookApp ? "Choose your Page" : "Open"}
+            </Link>
+          ) : (
+            // A full page load on purpose: this leaves the app for Facebook's sign-in.
+            <a href="/api/facebook/oauth/start" className={`${primary} mt-auto`}>
+              Connect with Facebook
+            </a>
+          )}
         </section>
         <section className={card} aria-label="Backup email">
           <h3 className="text-base font-semibold">Backup email sender</h3>

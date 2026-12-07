@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
+import { platformApp } from "@/lib/facebook-connect";
 import { kickWorkflows } from "@/lib/workflow-kick";
 import {
   processLead,
@@ -49,8 +50,11 @@ export async function POST(request: Request) {
   }
   const notices = readNotices(body);
   const database = db();
-  // Only a body signed with the app secret of a connected Page is believed.
+  // Only a body signed with a known app secret is believed.
   const secrets = await secretsForPages(database, [...new Set(notices.map((notice) => notice.pageId))]);
+  // The site's own app signs for every business connected through it.
+  const platform = platformApp();
+  if (platform && !secrets.includes(platform.appSecret)) secrets.push(platform.appSecret);
   const signature = request.headers.get("x-hub-signature-256");
   if (!secrets.some((secret) => signatureMatches(secret, raw, signature))) {
     return new Response("Forbidden", { status: 403 });
