@@ -7,6 +7,7 @@ export const metadata: Metadata = { title: "More" };
 const LINKS = [
   { href: "/tasks", label: "Tasks", detail: "Everything that needs doing" },
   { href: "/automation", label: "Automation", detail: "Workflows that follow up for you" },
+  { href: "/payments", label: "Payments", detail: "Estimates, invoices and who has paid" },
   { href: "/marketing", label: "Marketing", detail: "Send one text or email to many contacts" },
   { href: "/reputation", label: "Reputation", detail: "Ask customers for reviews" },
   { href: "/reporting", label: "Reporting", detail: "Leads, sources and results" },
