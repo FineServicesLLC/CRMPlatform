@@ -25,7 +25,7 @@ export async function signInAction(_previous: FormState, form: FormData): Promis
           : "That email and password do not match.",
     };
   }
-  redirect("/contacts");
+  redirect("/dashboard");
 }
 
 export async function setupAction(_previous: FormState, form: FormData): Promise<FormState> {
@@ -45,7 +45,7 @@ export async function setupAction(_previous: FormState, form: FormData): Promise
     throw error;
   }
   const result = await passwordSignIn(email, password, await headers(), await cookies());
-  redirect(result.ok ? "/contacts" : "/sign-in");
+  redirect(result.ok ? "/dashboard" : "/sign-in");
 }
 
 export async function signOutAction(): Promise<void> {

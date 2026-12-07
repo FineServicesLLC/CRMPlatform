@@ -3,17 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-type Item = { label: string; href?: string; match?: string };
+type Item = { label: string; href?: string; match?: string; short?: string; phone?: false };
 
 // The order people already know. Entries without a link are not built yet.
 const GROUPS: Item[][] = [
   [
     { label: "Launchpad" },
-    { label: "Dashboard" },
-    { label: "Conversations", href: "/conversations" },
-    { label: "Calendars" },
+    { label: "Dashboard", href: "/dashboard", short: "Home" },
+    { label: "Conversations", href: "/conversations", short: "Inbox" },
+    { label: "Calendars", href: "/calendars", short: "Calendar" },
     { label: "Contacts", href: "/contacts" },
-    { label: "Opportunities", href: "/opportunities" },
+    { label: "Opportunities", href: "/opportunities", short: "Pipeline" },
     { label: "Payments" },
   ],
   [
@@ -26,18 +26,21 @@ const GROUPS: Item[][] = [
     { label: "Reputation" },
     { label: "Reporting" },
   ],
-  [{ label: "Settings", href: "/settings/custom-fields", match: "/settings" }],
+  // On a phone, Settings sits in the top bar so the bottom row stays at five.
+  [{ label: "Settings", href: "/settings/appearance", match: "/settings", phone: false }],
 ];
 
 const isActive = (pathname: string, item: Item) => {
   const base = item.match ?? item.href ?? "";
+  // Tasks live under Contacts, the way people already know it.
+  if (item.href === "/contacts" && pathname.startsWith("/tasks")) return true;
   return pathname === base || pathname.startsWith(`${base}/`);
 };
 
 /** On a phone: the built parts as a row of tabs along the bottom, in thumb reach. */
 export function PhoneTabs() {
   const pathname = usePathname();
-  const built = GROUPS.flat().filter((item) => item.href);
+  const built = GROUPS.flat().filter((item) => item.href && item.phone !== false);
   return (
     <nav
       aria-label="Main"
@@ -55,7 +58,7 @@ export function PhoneTabs() {
             }`}
           >
             <span aria-hidden className={`h-1 w-8 rounded-full ${active ? "bg-accent" : "bg-transparent"}`} />
-            <span className="max-w-full truncate">{item.label}</span>
+            <span className="max-w-full truncate">{item.short ?? item.label}</span>
           </Link>
         );
       })}

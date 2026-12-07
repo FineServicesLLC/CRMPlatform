@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
   --surface: #f7f7f8;
@@ -24,18 +25,19 @@
   --color-danger: var(--danger);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --surface: #141416;
-    --line: #2a2b30;
-    --muted: #9c9ea6;
-    --accent: #14a394;
-    --rail: #0e1013;
-    --rail-text: #c9ccd2;
-    --danger: #f97066;
-  }
+/* Light is the look everyone starts with. Dark is each person's own choice
+   in Settings, not the device's. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --surface: #141416;
+  --line: #2a2b30;
+  --muted: #9c9ea6;
+  --accent: #14a394;
+  --rail: #0e1013;
+  --rail-text: #c9ccd2;
+  --danger: #f97066;
 }
 
 body {

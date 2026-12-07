@@ -24,6 +24,7 @@ describe("migrations", () => {
       "20261204000000_facebook_leads.sql",
       "20261204010000_conversations.sql",
       "20261204020000_facebook_app.sql",
+      "20261207000000_calendars.sql",
     ]);
   });
 
