@@ -9,8 +9,9 @@ import { db } from "@/lib/db";
 import { appKeys, getMailbox, PROVIDERS, type Provider } from "@/lib/mailboxes";
 import { getServiceSettings } from "@/lib/message-services";
 import { requireUser } from "@/lib/session";
+import { getStripeAccount, stripeKey } from "@/lib/stripe";
 import { SettingsHeader } from "../settings-header";
-import { disconnectAiAction, disconnectMailboxAction, setCalendarSyncAction } from "./actions";
+import { disconnectAiAction, disconnectMailboxAction, disconnectStripeAction, setCalendarSyncAction } from "./actions";
 import { AiKeyForm } from "./forms";
 
 export const metadata: Metadata = { title: "Integrations" };
@@ -42,13 +43,16 @@ async function Integrations({ searchParams }: Pick<PageProps<"/settings/integrat
   if (user.role !== "admin") return <p className="text-sm text-muted">Only an admin can connect outside accounts.</p>;
   const params = await searchParams;
   const actor = { userId: user.userId, locationId: user.locationId };
-  const [mailbox, ai, services, facebook, facebookApp] = await Promise.all([
+  const [mailbox, ai, services, facebook, facebookApp, stripe] = await Promise.all([
     getMailbox(db(), user.locationId),
     getAiSettings(db(), user.locationId),
     getServiceSettings(db(), actor),
     getConnection(db(), actor),
     getApp(db(), actor),
+    getStripeAccount(db(), user.locationId),
   ]);
+  const stripeResult = first(params.stripe);
+  const stripeReady = Boolean(stripeKey());
   const result = first(params.mailbox);
   const backupEmail = services.email.keySaved && Boolean(services.email.from);
 
@@ -62,7 +66,15 @@ async function Integrations({ searchParams }: Pick<PageProps<"/settings/integrat
         <p role="status" className={`${on} mb-2`}>
           Nothing was connected. Press Connect again whenever you are ready.
         </p>
-      ) : result === "error" ? (
+      ) : stripeResult === "connected" ? (
+        <p role="status" className={`${on} mb-2 text-accent`}>
+          Stripe is connected. Customers can now pay their invoices by card.
+        </p>
+      ) : stripeResult === "unfinished" ? (
+        <p role="status" className={`${on} mb-2`}>
+          Stripe still needs a few answers from you before it can take payments. Press Finish Stripe setup below.
+        </p>
+      ) : result === "error" || stripeResult === "error" ? (
         <p role="alert" className={`${on} mb-2 text-danger`}>
           {first(params.why).slice(0, 300) || "The connection did not finish."}
         </p>
@@ -174,6 +186,49 @@ async function Integrations({ searchParams }: Pick<PageProps<"/settings/integrat
           <Link href="/settings/messaging" className={`${quiet} mt-auto flex w-fit items-center`}>
             {backupEmail ? "Manage" : "Set up"}
           </Link>
+        </section>
+      </div>
+
+      <h2 className={`${heading} mt-6`}>Getting paid</h2>
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <section className={card} aria-label="Stripe">
+          <h3 className="text-base font-semibold">Stripe card payments</h3>
+          <p className="mb-4 mt-1 text-sm text-muted">
+            Customers press Pay on the invoice you send them and pay by card. The money goes straight to your own Stripe account and
+            on to your bank. Stripe keeps its fee (2.9% + 30¢ for most US cards); there is no monthly charge and we take no cut.
+          </p>
+          {stripe?.chargesEnabled ? (
+            <>
+              <p className={on}>
+                Connected. Every invoice you send now has a Pay button, and a paid invoice is marked paid on its own.
+                {!stripeReady ? " Stripe is switched off for this site right now, so the Pay button is hidden." : ""}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+                <a href="https://dashboard.stripe.com/" target="_blank" rel="noreferrer" className={`${quiet} flex items-center`}>
+                  Open my Stripe account
+                </a>
+                <form action={disconnectStripeAction}>
+                  <button type="submit" className={quiet}>
+                    Disconnect
+                  </button>
+                </form>
+              </div>
+            </>
+          ) : stripeReady ? (
+            <>
+              {/* A full page load on purpose: this leaves the app for Stripe's sign-up. */}
+              <a href="/api/stripe/start" className={primary}>
+                {stripe ? "Finish Stripe setup" : "Connect with Stripe"}
+              </a>
+              <p className="mt-3 text-xs text-muted">
+                {stripe
+                  ? "Stripe still needs a few answers before it can take payments. This picks up where you left off."
+                  : "You answer Stripe's questions on Stripe's own page: your business, and the bank account to pay out to. About 10 minutes."}
+              </p>
+            </>
+          ) : (
+            <p className={on}>Stripe is not switched on for this site yet.</p>
+          )}
         </section>
       </div>
 

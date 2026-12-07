@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { answerEstimateAction } from "./actions";
+import { answerEstimateAction, payInvoiceAction } from "./actions";
 
 export function AnswerForm({ slug, business }: { slug: string; business: string }) {
   const [state, action, pending] = useActionState(answerEstimateAction, {});
@@ -31,6 +31,24 @@ export function AnswerForm({ slug, business }: { slug: string; business: string 
       </button>
       {state.error ? (
         <p role="alert" className="w-full text-sm text-danger">
+          {state.error}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+export function PayForm({ slug, amount }: { slug: string; amount: string }) {
+  const [state, action, pending] = useActionState(payInvoiceAction, {});
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <input type="hidden" name="slug" value={slug} />
+      <button type="submit" disabled={pending} className="h-12 w-full rounded-md bg-accent px-6 text-base font-semibold text-white disabled:opacity-60 sm:w-fit">
+        {pending ? "Opening the payment page…" : `Pay ${amount} by card`}
+      </button>
+      <p className="text-xs text-muted">You pay on a secure page run by Stripe. We never see your card number.</p>
+      {state.error ? (
+        <p role="alert" className="text-sm text-danger">
           {state.error}
         </p>
       ) : null}

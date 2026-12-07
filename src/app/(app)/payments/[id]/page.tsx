@@ -219,7 +219,9 @@ async function Shown({ params }: Pick<PageProps<"/payments/[id]">, "params">) {
                         <span className="block text-xs text-muted">{payment.receivedOn}</span>
                       </span>
                       <span className="font-medium tabular-nums">{formatCents(payment.amountCents)}</span>
-                      {admin ? (
+                      {payment.online ? (
+                        <span className="text-xs text-muted">Refund in Stripe</span>
+                      ) : admin ? (
                         <form action={removePaymentAction}>
                           <input type="hidden" name="paymentId" value={payment.id} />
                           <button type="submit" className="text-xs text-muted hover:text-danger">

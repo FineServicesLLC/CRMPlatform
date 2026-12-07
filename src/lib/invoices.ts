@@ -30,7 +30,8 @@ export const METHODS = {
 } as const;
 export type Method = keyof typeof METHODS;
 
-export type Payment = { id: string; amountCents: number; method: Method; reference: string | null; receivedOn: string };
+/** `online` payments came through the card processor and can only be undone there. */
+export type Payment = { id: string; amountCents: number; method: Method; reference: string | null; receivedOn: string; online: boolean };
 
 export type InvoiceSummary = {
   id: string;
@@ -166,13 +167,14 @@ const toInvoice = (row: QueryResultRow, payments: Payment[]): Invoice => ({
 
 async function loadPayments(client: PoolClient, invoiceId: string): Promise<Payment[]> {
   const result = await client.query(
-    `select id, amount_cents, method, reference, received_on::text as received_on
+    `select id, amount_cents, method, reference, received_on::text as received_on, provider is not null as online
        from payments where invoice_id = $1 order by received_on, date_added`,
     [invoiceId],
   );
   return result.rows.map((row) => ({
     id: row.id,
     amountCents: row.amount_cents,
+    online: row.online,
     method: row.method,
     reference: row.reference,
     receivedOn: row.received_on,
@@ -513,6 +515,8 @@ export async function recordPayment(db: Db, actor: Actor, invoiceId: string, inp
 export async function removePayment(db: Db, actor: Actor, paymentId: string): Promise<void> {
   if (!isId(paymentId)) return;
   await db.withUser(actor.userId, async (client) => {
+    const online = await client.query("select 1 from payments where id = $1 and location_id = $2 and provider is not null", [paymentId, actor.locationId]);
+    if (online.rowCount) throw new InvoiceError("This was paid by card online. To give the money back, refund it in your Stripe account.");
     const gone = await client.query("delete from payments where id = $1 and location_id = $2 returning invoice_id", [
       paymentId,
       actor.locationId,

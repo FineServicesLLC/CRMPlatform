@@ -151,3 +151,24 @@ create policy payments_admin_delete on public.payments
 
 grant select, insert, update, delete on public.invoices to authenticated;
 grant select, insert, delete on public.payments to authenticated;
+
+-- The business's own Stripe account, connected with one button. Customers pay
+-- that account directly; this site never holds the money. Only server code
+-- reads or writes this table.
+create table public.stripe_accounts (
+  location_id        uuid primary key references public.locations (id) on delete cascade,
+  account_id         text not null unique check (account_id ~ '^acct_[A-Za-z0-9]{6,60}$'),
+  -- Stripe says the account can take card payments.
+  charges_enabled    boolean not null default false,
+  -- The owner finished Stripe's sign-up questions.
+  details_submitted  boolean not null default false,
+  connected_by       uuid references public.users (id) on delete set null,
+  date_added         timestamptz not null default now(),
+  date_updated       timestamptz not null default now()
+);
+
+create trigger stripe_accounts_touch before update on public.stripe_accounts
+  for each row execute function public.set_date_updated();
+
+alter table public.stripe_accounts enable row level security;
+revoke all on public.stripe_accounts from anon, authenticated;

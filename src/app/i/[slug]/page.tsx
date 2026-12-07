@@ -5,17 +5,18 @@ import { Suspense } from "react";
 import { formatPhone } from "@/lib/contacts";
 import { db } from "@/lib/db";
 import { formatCents, getPublicInvoice, lineCents } from "@/lib/invoices";
-import { AnswerForm } from "./answer-form";
+import { canPayOnline, confirmCheckout, StripeError, stripeKey } from "@/lib/stripe";
+import { AnswerForm, PayForm } from "./answer-form";
 
 // A customer's private link: nothing for search engines here.
 export const metadata: Metadata = { title: "Your estimate or invoice", robots: { index: false, follow: false } };
 
 /** Public: what the customer sees when they open the link they were sent. No sign-in. */
-export default function PublicInvoicePage({ params }: PageProps<"/i/[slug]">) {
+export default function PublicInvoicePage({ params, searchParams }: PageProps<"/i/[slug]">) {
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-8">
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
-        <Shown params={params} />
+        <Shown params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
@@ -28,9 +29,25 @@ const STATE: Record<string, string> = {
   void: "This was cancelled.",
 };
 
-async function Shown({ params }: Pick<PageProps<"/i/[slug]">, "params">) {
+async function Shown({ params, searchParams }: Pick<PageProps<"/i/[slug]">, "params" | "searchParams">) {
   await connection();
   const { slug } = await params;
+  const back = (await searchParams).session_id;
+  const key = stripeKey();
+  let payNote = "";
+  if (typeof back === "string" && key) {
+    // Back from Stripe's payment page: ask Stripe itself whether it went through.
+    try {
+      const paid = await confirmCheckout(db(), slug, back, key, (url, init) =>
+        fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(15000) }),
+      );
+      payNote = paid ? "Payment received. Thank you!" : "Your payment is still going through. This page will show it once it clears.";
+    } catch (error) {
+      if (!(error instanceof StripeError) && !(error instanceof Error && /timeout|aborted|fetch failed/i.test(error.message))) throw error;
+      payNote = "We could not check your payment just now. If you paid, it will show here shortly.";
+    }
+  }
+  const payOnline = await canPayOnline(db(), slug, key);
   const invoice = await getPublicInvoice(db(), slug);
   if (!invoice) notFound();
   const estimate = invoice.kind === "estimate";
@@ -47,6 +64,11 @@ async function Shown({ params }: Pick<PageProps<"/i/[slug]">, "params">) {
         {invoice.title}
         {invoice.customer ? ` · for ${invoice.customer}` : ""}
       </p>
+      {payNote && invoice.status !== "paid" ? (
+        <p role="status" className="mt-4 rounded-lg border border-line bg-surface p-3 text-sm font-medium">
+          {payNote}
+        </p>
+      ) : null}
       {STATE[invoice.status] ? (
         <p className="mt-4 rounded-lg border border-line bg-surface p-3 text-sm font-medium">{STATE[invoice.status]}</p>
       ) : null}
@@ -112,6 +134,12 @@ async function Shown({ params }: Pick<PageProps<"/i/[slug]">, "params">) {
       {estimate && invoice.status === "sent" ? (
         <div className="mt-6">
           <AnswerForm slug={invoice.slug} business={business.name} />
+        </div>
+      ) : null}
+
+      {!estimate && payOnline && owed > 0 ? (
+        <div className="mt-6">
+          <PayForm slug={invoice.slug} amount={formatCents(owed)} />
         </div>
       ) : null}
 
