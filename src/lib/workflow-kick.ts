@@ -16,3 +16,15 @@ export function kickWorkflows(): void {
     }
   });
 }
+
+/** Sends the campaign messages that are due, once the reply has gone out. */
+export function kickCampaigns(): void {
+  after(async () => {
+    try {
+      const { runDueCampaigns } = await import("./campaigns");
+      await runDueCampaigns(db());
+    } catch (error) {
+      console.error("campaign messages failed to send", error);
+    }
+  });
+}

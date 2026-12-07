@@ -3,6 +3,10 @@ import { AI_PROVIDERS, draftMessage, isAiProvider, type AiCaller } from "./ai";
 import { isId, type Actor } from "./contacts";
 import { sendFromSystem, type Senders } from "./conversations";
 import type { Db } from "./db";
+import { requestFromSystem } from "./reputation";
+import { fillBlanks } from "./blanks";
+
+export { fillBlanks };
 
 /**
  * Automation. A workflow is one trigger followed by an ordered list of steps;
@@ -34,6 +38,7 @@ export const ACTIONS = {
   send_sms: "Send a text",
   send_email: "Send an email",
   ai_message: "Have AI write and send a message (Pro)",
+  review_request: "Ask for a review",
   create_task: "Create a task",
   add_note: "Add a note",
   add_tag: "Add a tag",
@@ -176,6 +181,11 @@ async function cleanStep(client: PoolClient, locationId: string, action: string,
       if (deliver === "email" && !subject) throw new WorkflowError("Give the email a subject.");
       return deliver === "email" ? { provider, deliver, instruction, subject } : { provider, deliver, instruction };
     }
+    case "review_request": {
+      const channel = text(raw.channel, 10);
+      if (channel !== "sms" && channel !== "email") throw new WorkflowError("Choose text or email for the review request.");
+      return { channel };
+    }
     default:
       throw new WorkflowError("Choose what the step does.");
   }
@@ -207,6 +217,8 @@ export function describeStep(action: ActionType, config: Config, stageNames: Rec
       const how = config.deliver === "sms" ? "a text" : config.deliver === "email" ? "an email" : "a note for the team";
       return `${who} writes ${how}: "${String(config.instruction).slice(0, 80)}"`;
     }
+    case "review_request":
+      return `Ask for a review by ${config.channel === "email" ? "email" : "text"}`;
   }
 }
 
@@ -396,12 +408,12 @@ export const RECIPES = {
   },
   review: {
     name: "Job won: ask for a review",
-    detail: "Three days after an opportunity is marked won, makes a task to ask for a review.",
+    detail: "Three days after an opportunity is marked won, texts the customer your review link.",
     trigger: "status_changed",
     triggerConfig: { status: "won" },
     steps: [
       ["wait", { amount: 3, unit: "days" }],
-      ["create_task", { title: "Ask {{contact.first_name}} for a review", due_days: 0 }],
+      ["review_request", { channel: "sms" }],
     ],
   },
 } as const satisfies Record<
@@ -530,18 +542,6 @@ type ContactRow = {
   phone: string | null;
   assigned_to: string | null;
 };
-
-/** Fills {{contact.first_name}} style blanks. Unknown blanks are left empty. */
-export function fillBlanks(template: string, contact: Partial<ContactRow>): string {
-  const values: Record<string, string> = {
-    "contact.first_name": contact.first_name ?? "",
-    "contact.last_name": contact.last_name ?? "",
-    "contact.name": contact.name ?? "",
-    "contact.email": contact.email ?? "",
-    "contact.phone": contact.phone ?? "",
-  };
-  return template.replace(/\{\{\s*([a-z_.]+)\s*\}\}/gi, (_, key: string) => values[key.toLowerCase()] ?? "").trim();
-}
 
 type RunRow = {
   id: string;
@@ -682,6 +682,11 @@ async function doStep(
       );
       return `${who} wrote it. ${sent}`;
     }
+    case "review_request":
+      return requestFromSystem(client, { locationId: location, contactId: contact.id }, config.channel === "email" ? "Email" : "SMS", {
+        senders,
+        source: "workflow",
+      });
     case "wait":
       return "";
   }

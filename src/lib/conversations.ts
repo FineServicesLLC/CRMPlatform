@@ -356,6 +356,7 @@ export async function sendFromSystem(
   target: { locationId: string; contactId: string },
   input: Outgoing,
   given?: Senders,
+  source: "workflow" | "campaign" = "workflow",
 ): Promise<string> {
   const { channel } = input;
   const noun = channel === "SMS" ? "text" : "email";
@@ -380,8 +381,8 @@ export async function sendFromSystem(
     `insert into messages
        (location_id, conversation_id, contact_id, message_type, direction, status, body, subject,
         from_address, to_address, source, provider)
-     values ($1, $2, $3, $4, 'outbound', 'pending', $5, $6, $7, $8, 'workflow', $9) returning id`,
-    [target.locationId, conversationId, target.contactId, MESSAGE_TYPE[channel], body, subject || null, sender.from, to, sender.provider],
+     values ($1, $2, $3, $4, 'outbound', 'pending', $5, $6, $7, $8, $10, $9) returning id`,
+    [target.locationId, conversationId, target.contactId, MESSAGE_TYPE[channel], body, subject || null, sender.from, to, sender.provider, source],
   );
   const id = saved.rows[0].id as string;
   let receipt: string;

@@ -223,6 +223,21 @@ export function StepFields({ actions, stages }: { actions: Record<string, string
         </>
       ) : null}
       {action === "ai_message" ? <AiFields blanks={blanks} /> : null}
+      {action === "review_request" ? (
+        <>
+          <label className={labelClass}>
+            Send it by
+            <select name="channel" defaultValue="sms" className={inputClass}>
+              <option value="sms">Text</option>
+              <option value="email">Email</option>
+            </select>
+          </label>
+          <p className="rounded-md bg-surface p-2 text-xs text-muted">
+            Uses the review link and wording saved under Reputation. Each request has its own link, so you can see who
+            tapped it.
+          </p>
+        </>
+      ) : null}
       {action === "send_sms" || action === "send_email" ? (
         <p className="rounded-md bg-surface p-2 text-xs text-muted">
           This goes out through your Quo number or your connected mailbox. Until one is connected in Settings the step is
