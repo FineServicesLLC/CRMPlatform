@@ -1,3 +1,4 @@
+import { loadMailbox, mailboxSender } from "./mailboxes";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { Actor } from "./contacts";
@@ -357,23 +358,47 @@ function toSenders(stored: Stored | null, fetcher: Fetcher): Senders {
   return senders;
 }
 
-/** The services a business has connected, ready to send with. */
-export async function loadSenders(client: PoolClient, locationId: string, fetcher: Fetcher = defaultFetcher): Promise<Senders> {
-  return toSenders(await load(client, locationId), fetcher);
+/**
+ * The services a business has connected, ready to send with. Email goes out
+ * through the owner's own mailbox when one is connected; the sending service
+ * is only the backup.
+ */
+export async function loadSenders(
+  client: PoolClient,
+  locationId: string,
+  fetcher: Fetcher = defaultFetcher,
+  env: Record<string, string | undefined> = process.env,
+): Promise<Senders> {
+  const senders = toSenders(await load(client, locationId), fetcher);
+  const mailbox = await loadMailbox(client, locationId, fetcher, env);
+  if (mailbox) {
+    const business = await client.query("select name from locations where id = $1", [locationId]);
+    senders.Email = mailboxSender(mailbox, (business.rows[0]?.name as string | undefined) ?? "");
+  }
+  return senders;
 }
 
-export const sendersFor = (db: Db, locationId: string, fetcher: Fetcher = defaultFetcher): Promise<Senders> =>
-  db.asSystem((client) => loadSenders(client, locationId, fetcher));
+export const sendersFor = (
+  db: Db,
+  locationId: string,
+  fetcher: Fetcher = defaultFetcher,
+  env: Record<string, string | undefined> = process.env,
+): Promise<Senders> => db.asSystem((client) => loadSenders(client, locationId, fetcher, env));
 
 export type ChannelsOn = { sms: boolean; email: boolean };
 
 /** Whether texting and email are connected, for any member's screens. No secrets. */
-export async function channelsOn(db: Db, locationId: string): Promise<ChannelsOn> {
+export async function channelsOn(
+  db: Db,
+  locationId: string,
+  env: Record<string, string | undefined> = process.env,
+): Promise<ChannelsOn> {
   return db.asSystem(async (client) => {
     const stored = await load(client, locationId);
+    const mailbox = await loadMailbox(client, locationId, defaultFetcher, env);
     return {
       sms: Boolean(stored?.quo_api_key && stored.quo_phone_number_id),
-      email: Boolean(stored?.resend_api_key && stored.email_from),
+      email: Boolean(mailbox || (stored?.resend_api_key && stored.email_from)),
     };
   });
 }

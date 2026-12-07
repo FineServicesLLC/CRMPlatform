@@ -51,6 +51,24 @@ async function Messaging() {
             <QuoNumberPicker numbers={quo.choices} />
           </div>
         ) : null}
+        {quo.keySaved ? null : (
+          <div className="mb-5 rounded-md border border-line bg-surface p-3 text-sm">
+            <p className="font-medium">Quo connects with a key instead of a sign-in. It takes about 30 seconds, once.</p>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
+              <li>Press Get my Quo key. Quo opens in a new tab.</li>
+              <li>In Quo, open Settings, then API, and generate a key. You need to be an owner or admin there.</li>
+              <li>Copy the key, come back to this tab, paste it below and press Connect Quo.</li>
+            </ol>
+            <a
+              href="https://my.quo.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 flex h-10 w-fit items-center rounded-md border border-line bg-background px-4 text-sm font-semibold"
+            >
+              Get my Quo key
+            </a>
+          </div>
+        )}
         <QuoKeyForm saved={quo.keySaved} />
         {quo.keySaved ? (
           <form action={disconnectQuoAction} className="mt-5 border-t border-line pt-4">
@@ -62,10 +80,10 @@ async function Messaging() {
       </section>
 
       <section className={card}>
-        <h2 className="text-base font-semibold">Email (Resend)</h2>
+        <h2 className="text-base font-semibold">Backup email sender (Resend)</h2>
         <p className="mb-5 mt-1 text-sm text-muted">
-          Connect Resend and emails go out from Conversations and from workflows, under your own business address. Free for up to 3,000
-          emails a month and 100 a day.
+          Most businesses should connect their own Gmail or Outlook in Integrations instead, so emails go out as them. Resend is
+          only used when no mailbox is connected. Free for up to 3,000 emails a month and 100 a day.
         </p>
         {emailOn ? (
           <p className={on}>

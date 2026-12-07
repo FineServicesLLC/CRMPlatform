@@ -12,7 +12,7 @@ const text = (form: FormData, key: string) => {
   return typeof value === "string" ? value : "";
 };
 
-const CONFIG_KEYS = ["tag", "stage_id", "status", "amount", "unit", "title", "due_days", "body", "subject"];
+const CONFIG_KEYS = ["tag", "stage_id", "status", "amount", "unit", "title", "due_days", "body", "subject", "provider", "deliver", "instruction"];
 const readConfig = (form: FormData): workflows.Config =>
   Object.fromEntries(CONFIG_KEYS.filter((key) => text(form, key).trim() !== "").map((key) => [key, text(form, key)]));
 

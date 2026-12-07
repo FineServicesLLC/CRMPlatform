@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { AI_PROVIDERS, draftMessage, isAiProvider, type AiCaller } from "./ai";
 import { isId, type Actor } from "./contacts";
 import { sendFromSystem, type Senders } from "./conversations";
 import type { Db } from "./db";
@@ -32,6 +33,7 @@ export const ACTIONS = {
   wait: "Wait",
   send_sms: "Send a text",
   send_email: "Send an email",
+  ai_message: "Have AI write and send a message (Pro)",
   create_task: "Create a task",
   add_note: "Add a note",
   add_tag: "Add a tag",
@@ -40,6 +42,9 @@ export const ACTIONS = {
   set_status: "Mark the opportunity won, lost or open",
 } as const;
 export type ActionType = keyof typeof ACTIONS;
+
+/** Where a message the AI wrote goes. */
+export const AI_DELIVERY = { sms: "Send it as a text", email: "Send it as an email", note: "Save it as a note for my team to review" } as const;
 
 export const WAIT_UNITS = { minutes: 1, hours: 60, days: 1440 } as const;
 const OPPORTUNITY_STATUSES = ["open", "won", "lost", "abandoned"];
@@ -160,6 +165,17 @@ async function cleanStep(client: PoolClient, locationId: string, action: string,
       if (!subject || !body) throw new WorkflowError("Give the email a subject and a message.");
       return { subject, body };
     }
+    case "ai_message": {
+      const provider = text(raw.provider, 20);
+      const deliver = text(raw.deliver, 10);
+      const instruction = text(raw.instruction, 2000);
+      const subject = text(raw.subject, 300);
+      if (!isAiProvider(provider)) throw new WorkflowError("Choose Claude or ChatGPT.");
+      if (!(deliver in AI_DELIVERY)) throw new WorkflowError("Choose how the message is delivered.");
+      if (!instruction) throw new WorkflowError("Say what the message should do.");
+      if (deliver === "email" && !subject) throw new WorkflowError("Give the email a subject.");
+      return deliver === "email" ? { provider, deliver, instruction, subject } : { provider, deliver, instruction };
+    }
     default:
       throw new WorkflowError("Choose what the step does.");
   }
@@ -186,6 +202,11 @@ export function describeStep(action: ActionType, config: Config, stageNames: Rec
       return `Text: "${String(config.body).slice(0, 80)}"`;
     case "send_email":
       return `Email: "${config.subject}"`;
+    case "ai_message": {
+      const who = isAiProvider(String(config.provider)) ? AI_PROVIDERS[String(config.provider) as keyof typeof AI_PROVIDERS].label : "AI";
+      const how = config.deliver === "sms" ? "a text" : config.deliver === "email" ? "an email" : "a note for the team";
+      return `${who} writes ${how}: "${String(config.instruction).slice(0, 80)}"`;
+    }
   }
 }
 
@@ -551,6 +572,7 @@ async function doStep(
   config: Config,
   now: Date,
   senders?: Senders,
+  aiCaller?: AiCaller,
 ): Promise<string> {
   const location = run.location_id;
   switch (action) {
@@ -634,6 +656,32 @@ async function doStep(
         },
         senders,
       );
+    case "ai_message": {
+      const provider = String(config.provider);
+      if (!isAiProvider(provider)) return "Skipped: choose Claude or ChatGPT for this step";
+      const target = { locationId: location, contactId: contact.id };
+      const kind = config.deliver === "sms" ? "text" : config.deliver === "email" ? "email" : "note";
+      const draft = await draftMessage(client, target, { provider, instruction: String(config.instruction), kind }, aiCaller);
+      if ("skipped" in draft) return `Skipped: ${draft.skipped}`;
+      const who = AI_PROVIDERS[provider].label;
+      if (kind === "note") {
+        await client.query("insert into notes (location_id, contact_id, body) values ($1, $2, $3)", [
+          location,
+          contact.id,
+          `Draft written by ${who}:\n\n${draft.text}`,
+        ]);
+        return `${who} wrote a note for the team`;
+      }
+      const sent = await sendFromSystem(
+        client,
+        target,
+        kind === "text"
+          ? { channel: "SMS", body: draft.text }
+          : { channel: "Email", subject: fillBlanks(String(config.subject), contact), body: draft.text },
+        senders,
+      );
+      return `${who} wrote it. ${sent}`;
+    }
     case "wait":
       return "";
   }
@@ -648,7 +696,7 @@ const STEPS_PER_TICK = 50;
  */
 export async function runDueWorkflows(
   db: Db,
-  options: { now?: Date; limit?: number; senders?: Senders } = {},
+  options: { now?: Date; limit?: number; senders?: Senders; aiCaller?: AiCaller } = {},
 ): Promise<number> {
   const now = options.now ?? new Date();
   let handled = 0;
@@ -701,7 +749,7 @@ export async function runDueWorkflows(
         try {
           // A step that fails is undone on its own; the steps before it stand.
           await client.query("savepoint step");
-          const result = await doStep(client, run, contact, step.action_type, step.config, now, options.senders);
+          const result = await doStep(client, run, contact, step.action_type, step.config, now, options.senders, options.aiCaller);
           await client.query("release savepoint step");
           log.push({ at: now.toISOString(), step: step.position, action: step.action_type, result });
         } catch (error) {

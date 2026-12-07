@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { listAppointments } from "@/lib/calendar";
+import { outsideEvents } from "@/lib/calendar-sync";
+import { PROVIDERS } from "@/lib/mailboxes";
 import { db } from "@/lib/db";
 import { addDays, dayKey, formatDay, formatTime, zonedToUtc } from "@/lib/format";
 import { requireUser } from "@/lib/session";
@@ -43,11 +45,19 @@ async function Week({ searchParams }: Pick<PageProps<"/calendars">, "searchParam
   // Weeks run Sunday to Saturday.
   const start = addDays(anchor, -weekday(anchor));
   const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
-  const appointments = await listAppointments(
-    db(),
-    { userId: user.userId, locationId: user.locationId },
-    { from: zonedToUtc(start, user.timezone)!, to: zonedToUtc(addDays(start, 7), user.timezone)! },
-  );
+  const range = { from: zonedToUtc(start, user.timezone)!, to: zonedToUtc(addDays(start, 7), user.timezone)! };
+  const [appointments, outside] = await Promise.all([
+    listAppointments(db(), { userId: user.userId, locationId: user.locationId }, range),
+    outsideEvents(db(), user.locationId, range),
+  ]);
+  // What is already on the owner's Google or Outlook calendar, by day.
+  const otherByDay = new Map<string, NonNullable<typeof outside>["events"]>();
+  for (const event of outside?.events ?? []) {
+    // A whole-day event belongs to its calendar date, wherever the viewer is.
+    const key = event.allDay ? event.start.toISOString().slice(0, 10) : dayKey(event.start, user.timezone);
+    otherByDay.set(key, [...(otherByDay.get(key) ?? []), event]);
+  }
+  const calendarName = outside ? PROVIDERS[outside.calendar].calendar : "";
   const byDay = new Map<string, typeof appointments>();
   for (const appointment of appointments) {
     const key = dayKey(appointment.start, user.timezone);
@@ -74,9 +84,18 @@ async function Week({ searchParams }: Pick<PageProps<"/calendars">, "searchParam
         </p>
       </div>
 
+      {outside ? (
+        <p className="text-xs text-muted">
+          {outside.error
+            ? `${calendarName} could not be read just now: ${outside.error}`
+            : `Appointments are copied to ${calendarName} (${outside.email}). Other plans on that calendar show here in grey.`}
+        </p>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-3 md:grid-cols-7 md:gap-2">
         {days.map((day) => {
           const list = byDay.get(day) ?? [];
+          const others = otherByDay.get(day) ?? [];
           const isToday = day === today;
           return (
             <section
@@ -117,9 +136,22 @@ async function Week({ searchParams }: Pick<PageProps<"/calendars">, "searchParam
                     </li>
                   ))}
                 </ul>
-              ) : (
+              ) : others.length ? null : (
                 <p className="p-3 text-xs text-muted">Nothing booked</p>
               )}
+              {others.length ? (
+                <ul className="flex flex-col gap-2 p-2" aria-label={`On ${calendarName}`}>
+                  {others.map((event) => (
+                    <li key={event.id} className="rounded-md border-l-4 border-line bg-surface p-2 text-sm text-muted">
+                      <span className="block text-xs font-semibold">
+                        {event.allDay ? "All day" : formatTime(event.start, user.timezone)}
+                      </span>
+                      <span className="block break-words">{event.title}</span>
+                      <span className="block text-xs">{calendarName}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </section>
           );
         })}

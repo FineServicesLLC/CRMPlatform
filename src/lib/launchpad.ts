@@ -87,11 +87,11 @@ export async function getSetup(db: Db, actor: Actor): Promise<SetupStep[]> {
     },
     {
       key: "email",
-      title: "Connect email",
-      why: "Send emails from the app and from workflows, under your business address.",
+      title: "Connect your email and calendar",
+      why: "Emails go out as you, from your own Gmail or Outlook, and appointments land on your calendar.",
       done: channels.email,
       detail: channels.email ? "Connected" : "",
-      href: "/settings/messaging",
+      href: "/settings/integrations",
       action: channels.email ? "Open" : "Connect email",
     },
     {
