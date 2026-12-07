@@ -1,12 +1,12 @@
 import { Suspense } from "react";
-import { Nav } from "@/components/nav";
+import { Nav, PhoneTabs } from "@/components/nav";
 import { requireUser } from "@/lib/session";
 import { signOutAction } from "../(auth)/actions";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-full flex-1 flex-col md:h-dvh md:flex-row md:overflow-hidden">
-      <aside className="flex shrink-0 flex-col gap-4 bg-rail p-3 text-rail-text md:w-56 md:overflow-y-auto">
+      <aside className="sticky top-0 z-30 flex shrink-0 items-center justify-between gap-3 bg-rail px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] text-rail-text md:static md:w-56 md:flex-col md:items-stretch md:justify-start md:gap-4 md:overflow-y-auto md:p-3">
         <Suspense fallback={<div className="h-12" />}>
           <Who />
         </Suspense>
@@ -19,7 +19,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </button>
         </form>
       </aside>
-      <main className="flex min-w-0 flex-1 flex-col md:overflow-y-auto">{children}</main>
+      <main className="flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:overflow-y-auto md:pb-0">
+        {children}
+      </main>
+      <Suspense>
+        <PhoneTabs />
+      </Suspense>
     </div>
   );
 }
@@ -27,7 +32,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 async function Who() {
   const user = await requireUser();
   return (
-    <div className="rounded-md bg-white/5 px-3 py-2">
+    <div className="min-w-0 rounded-md bg-white/5 px-3 py-2">
       <p className="truncate text-sm font-semibold text-white">{user.locationName}</p>
       <p className="truncate text-xs">{user.name}</p>
     </div>

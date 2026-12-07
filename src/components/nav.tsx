@@ -29,10 +29,44 @@ const GROUPS: Item[][] = [
   [{ label: "Settings", href: "/settings/custom-fields", match: "/settings" }],
 ];
 
+const isActive = (pathname: string, item: Item) => {
+  const base = item.match ?? item.href ?? "";
+  return pathname === base || pathname.startsWith(`${base}/`);
+};
+
+/** On a phone: the built parts as a row of tabs along the bottom, in thumb reach. */
+export function PhoneTabs() {
+  const pathname = usePathname();
+  const built = GROUPS.flat().filter((item) => item.href);
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-rail pb-[env(safe-area-inset-bottom)] text-rail-text md:hidden"
+    >
+      {built.map((item) => {
+        const active = isActive(pathname, item);
+        return (
+          <Link
+            key={item.label}
+            href={item.href!}
+            aria-current={active ? "page" : undefined}
+            className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium ${
+              active ? "text-white" : "text-rail-text/70"
+            }`}
+          >
+            <span aria-hidden className={`h-1 w-8 rounded-full ${active ? "bg-accent" : "bg-transparent"}`} />
+            <span className="max-w-full truncate">{item.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function Nav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Main" className="flex gap-1 overflow-x-auto text-sm md:flex-col md:overflow-visible">
+    <nav aria-label="Main" className="hidden gap-1 text-sm md:flex md:flex-col">
       {GROUPS.map((group, index) => (
         <div
           key={index}
@@ -54,8 +88,7 @@ export function Nav() {
                 </span>
               );
             }
-            const base = item.match ?? item.href;
-            const active = pathname === base || pathname.startsWith(`${base}/`);
+            const active = isActive(pathname, item);
             return (
               <Link
                 key={item.label}

@@ -30,12 +30,12 @@ async function Fields() {
   const isAdmin = user.role === "admin";
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <section className="rounded-lg border border-line bg-background">
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <section className="min-w-0 rounded-lg border border-line bg-background">
         {fields.length === 0 ? (
           <p className="p-10 text-center text-sm text-muted">No custom fields yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[44rem] text-left text-sm">
               <thead className="text-xs text-muted">
                 <tr className="border-b border-line">

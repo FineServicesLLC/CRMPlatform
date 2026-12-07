@@ -14,7 +14,9 @@ export default function ContactsPage({ searchParams }: PageProps<"/contacts">) {
     <>
       <SectionHeader />
       <div className="flex-1 bg-surface p-4 md:p-6">
-        <Suspense fallback={<p className="text-sm text-muted">Loading contacts…</p>}>
+        <Suspense
+          fallback={<p className="text-sm text-muted">Loading contacts…</p>}
+        >
           <ContactList searchParams={searchParams} />
         </Suspense>
       </div>
@@ -22,18 +24,25 @@ export default function ContactsPage({ searchParams }: PageProps<"/contacts">) {
   );
 }
 
-const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
+const first = (value: string | string[] | undefined) =>
+  (Array.isArray(value) ? value[0] : value) ?? "";
 const inputClass =
   "h-9 rounded-md border border-line bg-background px-3 text-sm outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
 
-async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searchParams">) {
+async function ContactList({
+  searchParams,
+}: Pick<PageProps<"/contacts">, "searchParams">) {
   const user = await requireUser();
   const params = await searchParams;
   const search = first(params.q);
   const { rows, total, page, pageSize } = await listContacts(
     db(),
     { userId: user.userId, locationId: user.locationId },
-    { search, page: Number.parseInt(first(params.page), 10), pageSize: Number.parseInt(first(params.size), 10) },
+    {
+      search,
+      page: Number.parseInt(first(params.page), 10),
+      pageSize: Number.parseInt(first(params.size), 10),
+    },
   );
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const link = (target: number) =>
@@ -55,7 +64,10 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
             aria-label="Search contacts"
             className={`${inputClass} w-56`}
           />
-          <button type="submit" className="h-9 rounded-md border border-line px-3 text-sm font-medium">
+          <button
+            type="submit"
+            className="h-9 rounded-md border border-line px-3 text-sm font-medium"
+          >
             Search
           </button>
         </form>
@@ -69,68 +81,148 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
 
       {rows.length === 0 ? (
         <p className="p-10 text-center text-sm text-muted">
-          {search ? "No contacts match that search." : "No contacts yet. Add one, or wait for the import."}
+          {search
+            ? "No contacts match that search."
+            : "No contacts yet. Add one, or wait for the import."}
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[56rem] text-left text-sm">
-            <thead className="text-xs text-muted">
-              <tr className="border-b border-line">
-                {["Contact name", "Phone", "Email", "Business name", "Created", "Last activity", "Tags", "DND"].map(
-                  (heading) => (
-                    <th key={heading} scope="col" className="whitespace-nowrap px-4 py-2.5 font-semibold">
+        <>
+          {/* On a phone: one row each, with the number a thumb-tap away from a call. */}
+          <ul className="divide-y divide-line md:hidden">
+            {rows.map((contact) => (
+              <li key={contact.id} className="flex items-center gap-2 px-3">
+                <Link
+                  href={`/contacts/${contact.id}`}
+                  className="flex min-w-0 flex-1 items-center gap-3 py-3"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-xs font-semibold text-accent"
+                  >
+                    {initials(contact.name)}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">
+                      {contact.name ?? "(no name)"}
+                    </span>
+                    <span className="block truncate text-xs text-muted tabular-nums">
+                      {formatPhone(contact.phone) ||
+                        contact.email ||
+                        "No phone or email"}
+                    </span>
+                  </span>
+                </Link>
+                {contact.phone ? (
+                  <a
+                    href={`tel:${contact.phone}`}
+                    aria-label={`Call ${contact.name ?? "this contact"}`}
+                    className="flex h-11 shrink-0 items-center rounded-md border border-line px-4 text-sm font-semibold text-accent"
+                  >
+                    Call
+                  </a>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[56rem] text-left text-sm">
+              <thead className="text-xs text-muted">
+                <tr className="border-b border-line">
+                  {[
+                    "Contact name",
+                    "Phone",
+                    "Email",
+                    "Business name",
+                    "Created",
+                    "Last activity",
+                    "Tags",
+                    "DND",
+                  ].map((heading) => (
+                    <th
+                      key={heading}
+                      scope="col"
+                      className="whitespace-nowrap px-4 py-2.5 font-semibold"
+                    >
                       {heading}
                     </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((contact) => (
-                <tr key={contact.id} className="border-b border-line last:border-b-0 hover:bg-surface">
-                  <td className="px-4 py-2">
-                    <Link href={`/contacts/${contact.id}`} className="flex items-center gap-2 font-medium">
-                      <span
-                        aria-hidden="true"
-                        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent/15 text-[0.65rem] font-semibold text-accent"
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((contact) => (
+                  <tr
+                    key={contact.id}
+                    className="border-b border-line last:border-b-0 hover:bg-surface"
+                  >
+                    <td className="px-4 py-2">
+                      <Link
+                        href={`/contacts/${contact.id}`}
+                        className="flex items-center gap-2 font-medium"
                       >
-                        {initials(contact.name)}
-                      </span>
-                      <span className="max-w-48 truncate">{contact.name ?? "(no name)"}</span>
-                    </Link>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2 tabular-nums">{formatPhone(contact.phone)}</td>
-                  <td className="max-w-56 truncate px-4 py-2">{contact.email ?? ""}</td>
-                  <td className="max-w-40 truncate px-4 py-2">{contact.companyName ?? ""}</td>
-                  <td className="whitespace-nowrap px-4 py-2 tabular-nums">
-                    {formatDate(contact.dateAdded, user.timezone)}
-                    <span className="block text-xs text-muted">{formatTime(contact.dateAdded, user.timezone)}</span>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2 text-muted">
-                    {contact.lastActivity ? formatAgo(contact.lastActivity) : ""}
-                  </td>
-                  <td className="px-4 py-2">
-                    <span className="flex items-center gap-1">
-                      {contact.tags.slice(0, 1).map((tag) => (
-                        <span key={tag} className="max-w-28 truncate rounded-full bg-surface px-2 py-0.5 text-xs">
-                          {tag}
+                        <span
+                          aria-hidden="true"
+                          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent/15 text-[0.65rem] font-semibold text-accent"
+                        >
+                          {initials(contact.name)}
                         </span>
-                      ))}
-                      {contact.tags.length > 1 ? (
-                        <span title={contact.tags.slice(1).join(", ")} className="rounded-full bg-surface px-2 py-0.5 text-xs">
-                          +{contact.tags.length - 1}
+                        <span className="max-w-48 truncate">
+                          {contact.name ?? "(no name)"}
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2 tabular-nums">
+                      {formatPhone(contact.phone)}
+                    </td>
+                    <td className="max-w-56 truncate px-4 py-2">
+                      {contact.email ?? ""}
+                    </td>
+                    <td className="max-w-40 truncate px-4 py-2">
+                      {contact.companyName ?? ""}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2 tabular-nums">
+                      {formatDate(contact.dateAdded, user.timezone)}
+                      <span className="block text-xs text-muted">
+                        {formatTime(contact.dateAdded, user.timezone)}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2 text-muted">
+                      {contact.lastActivity
+                        ? formatAgo(contact.lastActivity)
+                        : ""}
+                    </td>
+                    <td className="px-4 py-2">
+                      <span className="flex items-center gap-1">
+                        {contact.tags.slice(0, 1).map((tag) => (
+                          <span
+                            key={tag}
+                            className="max-w-28 truncate rounded-full bg-surface px-2 py-0.5 text-xs"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                        {contact.tags.length > 1 ? (
+                          <span
+                            title={contact.tags.slice(1).join(", ")}
+                            className="rounded-full bg-surface px-2 py-0.5 text-xs"
+                          >
+                            +{contact.tags.length - 1}
+                          </span>
+                        ) : null}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2">
+                      {contact.dnd ? (
+                        <span className="rounded bg-danger/10 px-2 py-0.5 text-xs text-danger">
+                          On
                         </span>
                       ) : null}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2">
-                    {contact.dnd ? <span className="rounded bg-danger/10 px-2 py-0.5 text-xs text-danger">On</span> : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line p-3 text-sm text-muted">
@@ -149,7 +241,10 @@ async function ContactList({ searchParams }: Pick<PageProps<"/contacts">, "searc
               ))}
             </select>
           </label>
-          <button type="submit" className="h-9 rounded-md border border-line px-3 font-medium text-foreground">
+          <button
+            type="submit"
+            className="h-9 rounded-md border border-line px-3 font-medium text-foreground"
+          >
             Show
           </button>
         </form>
