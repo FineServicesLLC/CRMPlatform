@@ -1,3 +1,4 @@
+import { runDueCampaigns } from "@/lib/campaigns";
 import { db } from "@/lib/db";
 import { runDueWorkflows } from "@/lib/workflows";
 
@@ -8,5 +9,7 @@ import { runDueWorkflows } from "@/lib/workflows";
  */
 export async function POST() {
   const handled = await runDueWorkflows(db(), { limit: 25 });
-  return Response.json({ handled }, { headers: { "cache-control": "no-store" } });
+  // Campaign messages that are due go out in the same pass.
+  const sent = await runDueCampaigns(db());
+  return Response.json({ handled, sent }, { headers: { "cache-control": "no-store" } });
 }
