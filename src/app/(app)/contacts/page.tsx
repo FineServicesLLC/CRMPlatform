@@ -113,6 +113,15 @@ async function ContactList({
                   </span>
                 </Link>
                 {contact.phone ? (
+                  <Link
+                    prefetch={false} href={`/conversations?contact=${contact.id}&view=text`}
+                    aria-label={`Text ${contact.name ?? "this contact"}`}
+                    className="flex h-11 shrink-0 items-center rounded-md border border-line px-4 text-sm font-semibold text-accent"
+                  >
+                    Text
+                  </Link>
+                ) : null}
+                {contact.phone ? (
                   <a
                     href={`tel:${contact.phone}`}
                     aria-label={`Call ${contact.name ?? "this contact"}`}

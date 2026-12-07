@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { formatPhone, listContactOptions } from "@/lib/contacts";
 import * as inbox from "@/lib/conversations";
 import { db } from "@/lib/db";
 import { formatAgo, formatDate, formatTime, initials } from "@/lib/format";
+import { channelsOn, type ChannelsOn } from "@/lib/message-services";
 import { requireUser } from "@/lib/session";
 import { markUnreadAction, openConversationAction, setStarredAction } from "./actions";
 import { Composer } from "./composer";
@@ -16,6 +18,12 @@ const FILTERS: { key: inbox.ConversationFilter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "unread", label: "Unread" },
   { key: "starred", label: "Starred" },
+];
+type View = "text" | "email" | "all";
+const VIEWS: { key: View; label: string }[] = [
+  { key: "text", label: "Text" },
+  { key: "email", label: "Email" },
+  { key: "all", label: "All" },
 ];
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 const inputClass =
@@ -43,16 +51,35 @@ async function Inbox({ searchParams }: Pick<PageProps<"/conversations">, "search
   const filter = FILTERS.find((item) => item.key === asked)?.key ?? "all";
   const search = first(params.q);
   const chosenId = first(params.c);
+  const askedView = first(params.view);
 
-  const [threads, chosen, contacts] = await Promise.all([
+  // "Text" and "Email" buttons elsewhere point here with the contact; the
+  // thread is found (or started) and opened on the tab they asked for.
+  const contactId = first(params.contact);
+  if (contactId) {
+    let id = "";
+    try {
+      id = await inbox.openConversation(db(), actor, contactId);
+    } catch (error) {
+      if (!(error instanceof inbox.ConversationError)) throw error;
+    }
+    redirect(id ? `/conversations?c=${id}${VIEWS.some((item) => item.key === askedView) ? `&view=${askedView}` : ""}` : "/conversations");
+  }
+
+  const [threads, chosen, contacts, channels] = await Promise.all([
     inbox.listConversations(db(), actor, { filter, search }),
     chosenId ? inbox.getConversation(db(), actor, chosenId) : null,
     listContactOptions(db(), actor),
+    channelsOn(db(), user.locationId),
   ]);
-  const messages = chosen ? await inbox.listMessages(db(), actor, chosen.id) : [];
+  // A thread opens on texts when texting is connected, and on email when it is not.
+  const view: View = VIEWS.find((item) => item.key === askedView)?.key ?? (channels.sms ? "text" : "email");
+  const messages = chosen
+    ? await inbox.listMessages(db(), actor, chosen.id, 200, view === "text" ? "SMS" : view === "email" ? "Email" : undefined)
+    : [];
 
   const link = (changes: Record<string, string>) => {
-    const query = new URLSearchParams({ filter, q: search, c: chosen?.id ?? "", ...changes });
+    const query = new URLSearchParams({ filter, q: search, c: chosen?.id ?? "", view: askedView ? view : "", ...changes });
     for (const [key, value] of [...query]) if (!value || (key === "filter" && value === "all")) query.delete(key);
     const text = query.toString();
     return text ? `/conversations?${text}` : "/conversations";
@@ -142,7 +169,16 @@ async function Inbox({ searchParams }: Pick<PageProps<"/conversations">, "search
       </section>
 
       {chosen ? (
-        <Thread chosen={chosen} messages={messages} timeZone={user.timezone} backHref={link({ c: "" })} />
+        <Thread
+          chosen={chosen}
+          messages={messages}
+          timeZone={user.timezone}
+          backHref={link({ c: "", view: "" })}
+          view={view}
+          viewHref={(key) => link({ view: key })}
+          channels={channels}
+          admin={user.role === "admin"}
+        />
       ) : (
         <div className="hidden flex-1 items-center justify-center bg-surface p-10 text-sm text-muted md:flex">
           {chosenId ? "That conversation was not found." : "Pick a conversation on the left to read it."}
@@ -156,7 +192,7 @@ const KIND: Record<string, string> = {
   TYPE_SMS: "Text",
   TYPE_EMAIL: "Email",
   TYPE_CALL: "Call",
-  TYPE_INTERNAL_COMMENT: "Internal comment",
+  TYPE_INTERNAL_COMMENT: "Team note",
 };
 const STATUS: Record<string, string> = {
   pending: "Sending",
@@ -171,32 +207,44 @@ const STATUS: Record<string, string> = {
   opt_out: "Opted out",
 };
 
+const EMPTY: Record<View, string> = {
+  text: "No texts with this person yet.",
+  email: "No emails with this person yet.",
+  all: "Nothing here yet.",
+};
+
 function Thread({
   chosen,
   messages,
   timeZone,
   backHref,
+  view,
+  viewHref,
+  channels,
+  admin,
 }: {
   chosen: inbox.Conversation;
   messages: inbox.Message[];
   timeZone: string;
   backHref: string;
+  view: View;
+  viewHref: (view: View) => string;
+  channels: ChannelsOn;
+  admin: boolean;
 }) {
-  const senders = inbox.configuredSenders();
-  const why = (channel: inbox.Channel, address: string | null, noun: string, missing: string) =>
-    !senders[channel]
-      ? `${channel === "SMS" ? "Texting" : "Email sending"} is not connected yet. You can still add internal comments.`
-      : chosen.dnd
-        ? "This contact is on do not disturb."
-        : chosen.blocked.includes(channel)
-          ? `This contact has opted out of ${noun}.`
-          : !address
-            ? missing
-            : undefined;
-  const unavailable = {
-    sms: why("SMS", chosen.phone, "texts", "This contact has no phone number."),
-    email: why("Email", chosen.email, "emails", "This contact has no email address."),
-  };
+  // Why this tab's box cannot be used for this person, when it cannot.
+  const refusal = (channel: inbox.Channel, address: string | null, noun: string, missing: string) =>
+    chosen.dnd
+      ? "This contact is on do not disturb."
+      : chosen.blocked.includes(channel)
+        ? `This contact has opted out of ${noun}.`
+        : !address
+          ? missing
+          : undefined;
+  const textRefusal = refusal("SMS", chosen.phone, "texts", "This contact has no phone number. Add one on their contact page to text them.");
+  const emailRefusal = !channels.email
+    ? `Email sending is not connected yet.${admin ? " Connect it in Settings, Texting and email." : " An admin can connect it in Settings."}`
+    : refusal("Email", chosen.email, "emails", "This contact has no email address. Add one on their contact page to email them.");
 
   const days = messages.map((message) => formatDate(message.at, timeZone));
   return (
@@ -231,8 +279,21 @@ function Thread({
         </form>
       </div>
 
+      <nav aria-label="Kind of message" className="flex gap-1 border-b border-line bg-background px-3 py-2 text-sm">
+        {VIEWS.map((item) => (
+          <Link
+            key={item.key}
+            href={viewHref(item.key)}
+            aria-current={view === item.key ? "page" : undefined}
+            className={`rounded-md px-4 py-1.5 font-medium ${view === item.key ? "bg-accent/10 text-accent" : "text-muted hover:text-foreground"}`}
+          >
+            {item.label}
+          </Link>
+        ))}
+      </nav>
+
       <ThreadView conversationId={chosen.id} unread={chosen.unreadCount > 0} messageCount={messages.length}>
-        {messages.length === 0 ? <p className="py-10 text-center text-sm text-muted">No messages yet.</p> : null}
+        {messages.length === 0 ? <p className="py-10 text-center text-sm text-muted">{EMPTY[view]}</p> : null}
         <ol className="flex flex-col gap-3">
           {messages.map((message, index) => {
             const day = days[index];
@@ -274,7 +335,31 @@ function Thread({
         </ol>
       </ThreadView>
 
-      <Composer conversationId={chosen.id} unavailable={unavailable} />
+      {view === "text" && !channels.sms ? (
+        <div className="border-t border-line bg-background p-4">
+          <p className="text-sm font-semibold">Texting is not connected yet.</p>
+          <p className="mt-1 text-sm text-muted">
+            Connect your Quo number and you can text this person, and get their replies, right here.
+          </p>
+          {admin ? (
+            <Link
+              href="/settings/messaging"
+              className="mt-3 flex h-11 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-white"
+            >
+              Connect texting in Settings
+            </Link>
+          ) : (
+            <p className="mt-2 text-sm text-muted">An admin can connect it in Settings.</p>
+          )}
+        </div>
+      ) : (
+        <Composer
+          key={view}
+          conversationId={chosen.id}
+          mode={view === "text" ? "sms" : view === "email" ? "email" : "comment"}
+          blocked={view === "text" ? textRefusal : view === "email" ? emailRefusal : undefined}
+        />
+      )}
     </section>
   );
 }

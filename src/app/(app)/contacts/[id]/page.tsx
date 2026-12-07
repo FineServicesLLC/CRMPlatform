@@ -19,7 +19,6 @@ import {
   setTaskCompletedAction,
   updateContactAction,
 } from "../actions";
-import { openConversationAction } from "../../conversations/actions";
 import { ContactForm } from "../contact-form";
 import { CustomFieldsForm } from "../custom-fields-form";
 import { SectionHeader } from "../section-header";
@@ -33,6 +32,8 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 const inputClass =
   "h-9 min-w-0 flex-1 rounded-md border border-line bg-background px-3 text-sm outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
 const card = "rounded-lg border border-line bg-background";
+const contactButton =
+  "flex h-10 items-center rounded-md border border-line px-4 text-sm font-semibold text-accent hover:bg-surface";
 
 export default function ContactPage(props: PageProps<"/contacts/[id]">) {
   return (
@@ -76,12 +77,26 @@ async function ContactView({ params, searchParams }: PageProps<"/contacts/[id]">
             {initials(contact.name)}
           </span>
           <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{contact.name ?? "(no name)"}</h2>
-          <form action={openConversationAction}>
-            <input type="hidden" name="contactId" value={contact.id} />
-            <button type="submit" className="h-8 shrink-0 rounded-md border border-line px-3 text-xs font-medium hover:bg-surface">
-              Message
-            </button>
-          </form>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {contact.phone ? (
+            <a href={`tel:${contact.phone}`} className={contactButton}>
+              Call
+            </a>
+          ) : null}
+          {contact.phone ? (
+            <Link prefetch={false} href={`/conversations?contact=${contact.id}&view=text`} className={contactButton}>
+              Text
+            </Link>
+          ) : null}
+          {contact.email ? (
+            <Link prefetch={false} href={`/conversations?contact=${contact.id}&view=email`} className={contactButton}>
+              Email
+            </Link>
+          ) : null}
+          <Link prefetch={false} href={`/conversations?contact=${contact.id}&view=all`} className={contactButton}>
+            Notes and history
+          </Link>
         </div>
 
         <h3 className="mb-2 mt-5 text-xs font-semibold text-muted">Tags ({contact.tags.length})</h3>
