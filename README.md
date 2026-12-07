@@ -1,4 +1,4 @@
-# Pipeline Pro
+# Pipeline HQ
 
 An all-in-one lead and customer platform for a service business: contacts,
 pipeline, two-way messaging, forms, booking, automation and reporting, on
