@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * Lets a phone add the site to its home screen and open it full screen, like
@@ -6,13 +7,12 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Fine Services CRM",
-    short_name: "FS CRM",
+    name: APP_NAME,
+    short_name: APP_NAME,
     description: "Leads, conversations and pipeline in one place.",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
     background_color: "#0a0a0a",
     theme_color: "#16191d",
     icons: [
