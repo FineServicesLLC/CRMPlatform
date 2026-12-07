@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Nav, PhoneTabs } from "@/components/nav";
 import { ThemeSync } from "@/components/theme";
 import { requireUser } from "@/lib/session";
+import { kickWorkflows } from "@/lib/workflow-kick";
 import { signOutAction } from "../(auth)/actions";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -16,8 +17,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Nav />
         </Suspense>
         <div className="flex shrink-0 items-center md:mt-auto">
-          <Link href="/settings/appearance" className="rounded-md px-3 py-2 text-sm text-rail-text/70 hover:bg-white/5 md:hidden">
-            Settings
+          <Link href="/more" className="rounded-md px-3 py-2 text-sm text-rail-text/70 hover:bg-white/5 md:hidden">
+            More
           </Link>
           <form action={signOutAction}>
             <button type="submit" className="rounded-md px-3 py-2 text-sm text-rail-text/70 hover:bg-white/5">
@@ -38,6 +39,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
 async function Who() {
   const user = await requireUser();
+  // Every screen a signed-in person opens also moves the automations along.
+  kickWorkflows();
   return (
     <div className="min-w-0 rounded-md bg-white/5 px-3 py-2">
       <ThemeSync theme={user.theme} />

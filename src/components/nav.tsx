@@ -19,12 +19,12 @@ const GROUPS: Item[][] = [
   [
     { label: "AI Agents" },
     { label: "Marketing" },
-    { label: "Automation" },
+    { label: "Automation", href: "/automation", phone: false },
     { label: "Sites" },
     { label: "Memberships" },
     { label: "Media Storage" },
     { label: "Reputation" },
-    { label: "Reporting" },
+    { label: "Reporting", href: "/reporting", phone: false },
   ],
   // On a phone, Settings sits in the top bar so the bottom row stays at five.
   [{ label: "Settings", href: "/settings/appearance", match: "/settings", phone: false }],
