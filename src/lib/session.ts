@@ -12,6 +12,7 @@ export type CurrentUser = {
   locationName: string;
   timezone: string;
   role: "admin" | "user";
+  theme: "light" | "dark";
 };
 
 /** The signed-in person and the business they work in, or null. */
@@ -25,14 +26,15 @@ export const currentUser = cache(async (): Promise<CurrentUser | null> => {
   // actually belong to.
   const membership = await db().withUser(session.user.id, async (client) => {
     const result = await client.query(
-      `select lu.location_id, lu.role, l.name, l.timezone
+      `select lu.location_id, lu.role, l.name, l.timezone, u.theme
          from location_users lu join locations l on l.id = lu.location_id
+         join users u on u.id = lu.user_id
         where lu.user_id = $1
         order by lu.date_added
         limit 1`,
       [session.user.id],
     );
-    return result.rows[0] as { location_id: string; role: "admin" | "user"; name: string; timezone: string | null } | undefined;
+    return result.rows[0] as { location_id: string; role: "admin" | "user"; name: string; timezone: string | null; theme: "light" | "dark" } | undefined;
   });
   if (!membership) return null;
 
@@ -44,6 +46,7 @@ export const currentUser = cache(async (): Promise<CurrentUser | null> => {
     locationName: membership.name,
     timezone: membership.timezone ?? "America/Chicago",
     role: membership.role,
+    theme: membership.theme,
   };
 });
 

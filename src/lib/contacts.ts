@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import type { Db } from "./db";
+import { zonedToUtc } from "./format";
 
 /**
  * Contacts and the things that hang off them (tags, notes, tasks, activity).
@@ -412,12 +413,14 @@ export async function addTask(
   actor: Actor,
   contactId: string,
   input: { title: string; body?: string; dueDate?: string },
+  timeZone = "America/Chicago",
 ): Promise<void> {
   const title = input.title.trim();
   if (!title) throw new ContactError("Give the task a title.");
   if (!isId(contactId)) throw new ContactError("That contact was not found.");
-  const due = input.dueDate?.trim() ? new Date(input.dueDate) : null;
-  if (due && Number.isNaN(due.getTime())) throw new ContactError("That due date does not look right.");
+  // The due time is what the clock on the wall says at the business.
+  const due = input.dueDate?.trim() ? zonedToUtc(input.dueDate, timeZone) : null;
+  if (input.dueDate?.trim() && !due) throw new ContactError("That due date does not look right.");
   await db.withUser(actor.userId, async (client) => {
     const result = await client.query(
       `insert into tasks (location_id, contact_id, title, body, due_date, assigned_to)

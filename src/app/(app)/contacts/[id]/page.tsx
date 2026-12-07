@@ -115,6 +115,13 @@ async function ContactView({ params, searchParams }: PageProps<"/contacts/[id]">
           </button>
         </form>
 
+        <Link
+          href={`/calendars/new?contact=${contact.id}`}
+          className="mt-3 flex h-9 items-center justify-center rounded-md border border-line text-sm font-medium hover:border-accent hover:text-accent"
+        >
+          Book an appointment
+        </Link>
+
         <h3 className="mb-3 mt-6 text-xs font-semibold text-muted">Contact</h3>
         <ContactForm
           action={updateContactAction}

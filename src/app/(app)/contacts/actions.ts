@@ -100,13 +100,16 @@ export async function deleteNoteAction(form: FormData): Promise<void> {
 }
 
 export async function addTaskAction(_previous: SmallFormState, form: FormData): Promise<SmallFormState> {
-  return attempt(async () =>
-    contacts.addTask(db(), await actor(), text(form, "id"), {
-      title: text(form, "title"),
-      body: text(form, "body"),
-      dueDate: text(form, "dueDate"),
-    }),
-  );
+  return attempt(async () => {
+    const user = await requireUser();
+    await contacts.addTask(
+      db(),
+      { userId: user.userId, locationId: user.locationId },
+      text(form, "id"),
+      { title: text(form, "title"), body: text(form, "body"), dueDate: text(form, "dueDate") },
+      user.timezone,
+    );
+  });
 }
 
 export async function setTaskCompletedAction(form: FormData): Promise<void> {

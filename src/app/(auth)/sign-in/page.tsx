@@ -22,6 +22,6 @@ export default function SignInPage() {
 async function Gate() {
   await connection();
   if (await needsSetup()) redirect("/setup");
-  if (await currentUser()) redirect("/contacts");
+  if (await currentUser()) redirect("/dashboard");
   return <SignInForm />;
 }

@@ -1,5 +1,7 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { Nav, PhoneTabs } from "@/components/nav";
+import { ThemeSync } from "@/components/theme";
 import { requireUser } from "@/lib/session";
 import { signOutAction } from "../(auth)/actions";
 
@@ -13,11 +15,16 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <Suspense>
           <Nav />
         </Suspense>
-        <form action={signOutAction} className="md:mt-auto">
-          <button type="submit" className="rounded-md px-3 py-2 text-sm text-rail-text/70 hover:bg-white/5">
-            Sign out
-          </button>
-        </form>
+        <div className="flex shrink-0 items-center md:mt-auto">
+          <Link href="/settings/appearance" className="rounded-md px-3 py-2 text-sm text-rail-text/70 hover:bg-white/5 md:hidden">
+            Settings
+          </Link>
+          <form action={signOutAction}>
+            <button type="submit" className="rounded-md px-3 py-2 text-sm text-rail-text/70 hover:bg-white/5">
+              Sign out
+            </button>
+          </form>
+        </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:overflow-y-auto md:pb-0">
         {children}
@@ -33,6 +40,7 @@ async function Who() {
   const user = await requireUser();
   return (
     <div className="min-w-0 rounded-md bg-white/5 px-3 py-2">
+      <ThemeSync theme={user.theme} />
       <p className="truncate text-sm font-semibold text-white">{user.locationName}</p>
       <p className="truncate text-xs">{user.name}</p>
     </div>
