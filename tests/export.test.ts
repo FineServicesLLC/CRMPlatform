@@ -73,7 +73,7 @@ describe("one-click export", () => {
     // Kept out on purpose: they hold a connection's secret keys and its inbox
     // of raw notices. The leads themselves are exported as contacts and notes.
     // invoice_counters only remembers the last invoice number handed out.
-    const withheld = ["facebook_apps", "facebook_connections", "facebook_leads", "message_services", "mailbox_connections", "ai_connections", "invoice_counters", "stripe_accounts"];
+    const withheld = ["facebook_apps", "facebook_connections", "facebook_leads", "message_services", "mailbox_connections", "ai_connections", "invoice_counters", "stripe_accounts", "google_profiles"];
     const names = expected.rows.map((row) => row.table_name as string).filter((name) => !withheld.includes(name));
     expect(Object.keys(all.tables).sort()).toEqual([...names, "users"].sort());
     expect(Object.keys(all.tables).length).toBeGreaterThanOrEqual(17);

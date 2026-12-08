@@ -5,10 +5,13 @@ import { ActionForm } from "@/components/action-form";
 import { listContactOptions } from "@/lib/contacts";
 import { db } from "@/lib/db";
 import { formatAgo, formatDateTime } from "@/lib/format";
+import { getProfile } from "@/lib/google-profile";
+import { appKeys } from "@/lib/mailboxes";
 import { channelsOn } from "@/lib/message-services";
 import { getSettings, getStats, listRequests } from "@/lib/reputation";
 import { requireUser } from "@/lib/session";
 import { saveReputationAction, sendReviewRequestAction } from "./actions";
+import { GoogleProfile } from "./google-profile";
 
 export const metadata: Metadata = { title: "Reputation" };
 
@@ -34,14 +37,24 @@ const labelClass = "flex min-w-0 flex-col gap-1 text-xs text-muted";
 
 async function Shown({ searchParams }: Pick<PageProps<"/reputation">, "searchParams">) {
   const user = await requireUser();
-  const picked = (await searchParams).contact;
-  const [settings, stats, requests, contacts, channels] = await Promise.all([
+  const params = await searchParams;
+  const picked = params.contact;
+  const [settings, stats, requests, contacts, channels, profile] = await Promise.all([
     getSettings(db(), user),
     getStats(db(), user),
     listRequests(db(), user),
     listContactOptions(db(), user),
     channelsOn(db(), user.locationId),
+    getProfile(db(), user.locationId),
   ]);
+  const google = typeof params.google === "string" ? params.google : "";
+  const why = typeof params.why === "string" ? params.why.slice(0, 300) : "";
+  const notice =
+    google === "error"
+      ? { kind: "error" as const, text: why || "The connection did not finish." }
+      : google === "cancelled"
+        ? { kind: "status" as const, text: "Nothing was connected. Press Connect again whenever you are ready." }
+        : null;
   const admin = user.role === "admin";
   const ready = Boolean(settings.reviewLink) && (channels.sms || channels.email);
   const rate = stats.sent ? Math.round((stats.clicked / stats.sent) * 100) : 0;
@@ -49,6 +62,7 @@ async function Shown({ searchParams }: Pick<PageProps<"/reputation">, "searchPar
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="flex min-w-0 flex-col gap-4">
+        <GoogleProfile profile={profile} admin={admin} ready={Boolean(appKeys("google"))} notice={notice} />
         <dl className="grid grid-cols-3 gap-3">
           {[
             ["Requests sent", String(stats.sent)],
@@ -121,7 +135,7 @@ async function Shown({ searchParams }: Pick<PageProps<"/reputation">, "searchPar
             <ul className="divide-y divide-line text-sm">
               {requests.map((request) => (
                 <li key={request.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
-                  <Link href={`/contacts/${request.contactId}`} className="min-w-0 flex-1 break-words font-medium text-accent hover:underline">
+                  <Link href={`/contacts/${request.contactId}`} className="min-w-[9rem] flex-1 break-words font-medium text-accent hover:underline">
                     {request.contactName ?? "Contact"}
                   </Link>
                   <span className="text-xs text-muted" title={formatDateTime(request.dateAdded, user.timezone)}>
@@ -185,9 +199,6 @@ async function Shown({ searchParams }: Pick<PageProps<"/reputation">, "searchPar
             {settings.reviewLink ? "An admin has set the review link." : "An admin has not added a review link yet."}
           </p>
         )}
-        <p className="mt-4 border-t border-line pt-4 text-xs text-muted">
-          Showing your Google reviews and star rating here is coming soon.
-        </p>
       </section>
     </div>
   );
