@@ -136,6 +136,20 @@ async function ContactView({ params, searchParams }: PageProps<"/contacts/[id]">
         >
           Book an appointment
         </Link>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Link
+            href={`/payments?contact=${contact.id}`}
+            className="flex h-9 items-center justify-center rounded-md border border-line px-2 text-center text-sm font-medium hover:border-accent hover:text-accent"
+          >
+            Estimate or invoice
+          </Link>
+          <Link
+            href={`/media?contact=${contact.id}`}
+            className="flex h-9 items-center justify-center rounded-md border border-line px-2 text-center text-sm font-medium hover:border-accent hover:text-accent"
+          >
+            Photos and files
+          </Link>
+        </div>
 
         <h3 className="mb-3 mt-6 text-xs font-semibold text-muted">Contact</h3>
         <ContactForm

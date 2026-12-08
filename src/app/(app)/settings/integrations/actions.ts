@@ -5,6 +5,7 @@ import { AiError, connectAi, disconnectAi } from "@/lib/ai";
 import { db } from "@/lib/db";
 import { disconnectMailbox, MailboxError, setCalendarSync } from "@/lib/mailboxes";
 import { requireUser } from "@/lib/session";
+import { disconnectStripe, StripeError } from "@/lib/stripe";
 
 export type IntegrationFormState = { error?: string; saved?: string };
 
@@ -53,6 +54,15 @@ export async function setCalendarSyncAction(form: FormData): Promise<void> {
     await setCalendarSync(db(), await actor(), text(form, "on") === "true");
   } catch (error) {
     if (!(error instanceof MailboxError)) throw error;
+  }
+  refresh();
+}
+
+export async function disconnectStripeAction(): Promise<void> {
+  try {
+    await disconnectStripe(db(), await actor());
+  } catch (error) {
+    if (!(error instanceof StripeError)) throw error;
   }
   refresh();
 }

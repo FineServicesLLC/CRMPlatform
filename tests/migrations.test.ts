@@ -30,6 +30,11 @@ describe("migrations", () => {
       "20261207030000_message_services.sql",
       "20261207040000_integrations.sql",
       "20261207050000_marketing_reputation.sql",
+      "20261207060000_payments.sql",
+      "20261207070000_google_profile.sql",
+      "20261207080000_media.sql",
+      "20261207090000_memberships.sql",
+      "20261207100000_ai_agents.sql",
     ]);
   });
 

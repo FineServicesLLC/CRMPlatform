@@ -24,7 +24,16 @@ export const DEFAULTS = {
     "Hi {{contact.first_name}},\n\nThank you for choosing {{business.name}}. If you were happy with the work, a short review helps us more than anything:\n\n{{review_link}}\n\nThank you!",
 } as const;
 
-export type ReputationSettings = { reviewLink: string | null; smsBody: string; emailSubject: string; emailBody: string };
+export type ReputationSettings = {
+  reviewLink: string | null;
+  smsBody: string;
+  emailSubject: string;
+  emailBody: string;
+  /** What is looked up on Google Maps to show the business's own listing. */
+  listing: string;
+  /** True when the admin typed the lookup themselves. */
+  listingTyped: boolean;
+};
 export type ReviewRequest = {
   id: string;
   contactId: string;
@@ -46,9 +55,12 @@ const toSettings = (row: any): ReputationSettings => ({
   smsBody: row?.sms_body || DEFAULTS.smsBody,
   emailSubject: row?.email_subject || DEFAULTS.emailSubject,
   emailBody: row?.email_body || DEFAULTS.emailBody,
+  listing: row?.google_listing || [row?.business, row?.city, row?.state].filter(Boolean).join(" "),
+  listingTyped: Boolean(row?.google_listing),
 });
 
-const SETTINGS = "select review_link, sms_body, email_subject, email_body from reputation_settings where location_id = $1";
+const SETTINGS = `select s.review_link, s.sms_body, s.email_subject, s.email_body, s.google_listing, l.name as business, l.city, l.state
+  from locations l left join reputation_settings s on s.location_id = l.id where l.id = $1`;
 
 export async function getSettings(db: Db, actor: Actor): Promise<ReputationSettings> {
   return db.withUser(actor.userId, async (client) => toSettings((await client.query(SETTINGS, [actor.locationId])).rows[0]));
@@ -71,12 +83,28 @@ export function cleanReviewLink(raw: string): string | null {
   return url.href;
 }
 
-export async function saveSettings(
-  db: Db,
-  actor: Actor,
-  input: { reviewLink: string; smsBody: string; emailSubject: string; emailBody: string },
-): Promise<void> {
-  const link = cleanReviewLink(input.reviewLink);
+async function asAdmin(db: Db, actor: Actor, run: (client: PoolClient) => Promise<void>): Promise<void> {
+  await db.withUser(actor.userId, async (client) => {
+    const ok = await client.query("select public.is_location_admin($1) as ok", [actor.locationId]);
+    if (!ok.rows[0].ok) throw new ReputationError("Only an admin can change review settings.");
+    await run(client);
+  });
+}
+
+/** Saves (or, when left empty, removes) the link customers are sent to. */
+export async function saveReviewLink(db: Db, actor: Actor, raw: string): Promise<void> {
+  const link = cleanReviewLink(raw);
+  await asAdmin(db, actor, async (client) => {
+    await client.query(
+      `insert into reputation_settings (location_id, review_link) values ($1, $2)
+       on conflict (location_id) do update set review_link = excluded.review_link`,
+      [actor.locationId, link],
+    );
+  });
+}
+
+/** Saves what the request says. An empty box goes back to the standard wording. */
+export async function saveWording(db: Db, actor: Actor, input: { smsBody: string; emailSubject: string; emailBody: string }): Promise<void> {
   const sms = clip(input.smsBody, 600);
   const body = clip(input.emailBody, 5000);
   for (const [text, what] of [[sms, "text"], [body, "email"]] as const) {
@@ -84,17 +112,44 @@ export async function saveSettings(
       throw new ReputationError(`Keep {{review_link}} in the ${what}, or the customer gets no link to tap.`);
     }
   }
-  await db.withUser(actor.userId, async (client) => {
-    const ok = await client.query("select public.is_location_admin($1) as ok", [actor.locationId]);
-    if (!ok.rows[0].ok) throw new ReputationError("Only an admin can change review settings.");
+  await asAdmin(db, actor, async (client) => {
     await client.query(
-      `insert into reputation_settings (location_id, review_link, sms_body, email_subject, email_body)
-       values ($1, $2, $3, $4, $5)
-       on conflict (location_id) do update set review_link = excluded.review_link, sms_body = excluded.sms_body,
+      `insert into reputation_settings (location_id, sms_body, email_subject, email_body)
+       values ($1, $2, $3, $4)
+       on conflict (location_id) do update set sms_body = excluded.sms_body,
          email_subject = excluded.email_subject, email_body = excluded.email_body`,
-      [actor.locationId, link, sms || null, clip(input.emailSubject, 300) || null, body || null],
+      [actor.locationId, sms || null, clip(input.emailSubject, 300) || null, body || null],
     );
   });
+}
+
+/** Saves what to look up on Google Maps for the live listing. Empty goes back to the business name and town. */
+export async function saveListing(db: Db, actor: Actor, raw: string): Promise<void> {
+  const listing = clip(raw, 200).replace(/\s+/g, " ");
+  await asAdmin(db, actor, async (client) => {
+    await client.query(
+      `insert into reputation_settings (location_id, google_listing) values ($1, $2)
+       on conflict (location_id) do update set google_listing = excluded.google_listing`,
+      [actor.locationId, listing || null],
+    );
+  });
+}
+
+/** The address of Google's own map card for a business, for showing in a frame. */
+export function listingFrameUrl(listing: string): string | null {
+  const wanted = listing.trim();
+  return wanted ? `https://www.google.com/maps?q=${encodeURIComponent(wanted)}&output=embed` : null;
+}
+
+export async function saveSettings(
+  db: Db,
+  actor: Actor,
+  input: { reviewLink: string; smsBody: string; emailSubject: string; emailBody: string },
+): Promise<void> {
+  // Checked before anything is written, so a bad link saves nothing.
+  cleanReviewLink(input.reviewLink);
+  await saveWording(db, actor, input);
+  await saveReviewLink(db, actor, input.reviewLink);
 }
 
 export async function listRequests(db: Db, actor: Actor, limit = 100): Promise<ReviewRequest[]> {

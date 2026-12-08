@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { AgentError, suggestReply } from "@/lib/agents";
 import type { Actor } from "@/lib/contacts";
 import * as inbox from "@/lib/conversations";
 import { db } from "@/lib/db";
@@ -77,4 +78,16 @@ export async function markUnreadAction(form: FormData): Promise<void> {
 
 export async function setStarredAction(form: FormData): Promise<void> {
   await quiet((who) => inbox.setStarred(db(), who, text(form, "id"), text(form, "starred") === "true"));
+}
+
+export type Suggestion = { text: string } | { error: string };
+
+/** Has the business's agent draft a reply for the box. Nothing is sent. */
+export async function suggestAction(conversationId: string, mode: string): Promise<Suggestion> {
+  try {
+    return { text: await suggestReply(db(), await actor(), conversationId, mode === "email" ? "email" : "sms") };
+  } catch (error) {
+    if (error instanceof AgentError) return { error: error.message };
+    throw error;
+  }
 }
