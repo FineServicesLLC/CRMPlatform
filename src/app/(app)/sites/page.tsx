@@ -7,24 +7,14 @@ import { formatAgo } from "@/lib/format";
 import { listForms } from "@/lib/forms";
 import { requireUser } from "@/lib/session";
 import { createFormAction } from "./actions";
+import { SitesTabs } from "./sites-tabs";
 
 export const metadata: Metadata = { title: "Sites" };
 
 export default function SitesPage() {
   return (
     <>
-      <header className="flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-line bg-background px-6 pt-4">
-        <h1 className="pb-3 text-lg font-semibold">Sites</h1>
-        <div className="flex gap-5 text-sm">
-          <span className="border-b-2 border-accent pb-3 font-medium text-accent">Forms</span>
-          <span title="Not built yet" className="cursor-default pb-3 text-muted/60">
-            Funnels
-          </span>
-          <span title="Not built yet" className="cursor-default pb-3 text-muted/60">
-            Websites
-          </span>
-        </div>
-      </header>
+      <SitesTabs current="forms" />
       <div className="flex-1 bg-surface p-4 md:p-6">
         <Suspense fallback={<p className="text-sm text-muted">Loading forms…</p>}>
           <Forms />
