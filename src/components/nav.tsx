@@ -17,7 +17,7 @@ const GROUPS: Item[][] = [
     { label: "Payments", href: "/payments", phone: false },
   ],
   [
-    { label: "AI Agents" },
+    { label: "AI Agents", href: "/ai-agents", phone: false },
     { label: "Marketing", href: "/marketing", phone: false },
     { label: "Automation", href: "/automation", phone: false },
     { label: "Sites", href: "/sites", phone: false },

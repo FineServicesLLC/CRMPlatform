@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { agentStatus } from "@/lib/agents";
 import { formatPhone, listContactOptions } from "@/lib/contacts";
 import * as inbox from "@/lib/conversations";
 import { db } from "@/lib/db";
@@ -66,12 +67,15 @@ async function Inbox({ searchParams }: Pick<PageProps<"/conversations">, "search
     redirect(id ? `/conversations?c=${id}${VIEWS.some((item) => item.key === askedView) ? `&view=${askedView}` : ""}` : "/conversations");
   }
 
-  const [threads, chosen, contacts, channels] = await Promise.all([
+  const [threads, chosen, contacts, channels, agents] = await Promise.all([
     inbox.listConversations(db(), actor, { filter, search }),
     chosenId ? inbox.getConversation(db(), actor, chosenId) : null,
     listContactOptions(db(), actor),
     channelsOn(db(), user.locationId),
+    agentStatus(db(), actor),
   ]);
+  // The agent's name, only when its Suggest a reply button would really work.
+  const agent = agents.pro && agents.main && agents.connected.includes(agents.main.provider) ? agents.main.name : undefined;
   // A thread opens on texts when texting is connected, and on email when it is not.
   const view: View = VIEWS.find((item) => item.key === askedView)?.key ?? (channels.sms ? "text" : "email");
   const messages = chosen
@@ -177,6 +181,7 @@ async function Inbox({ searchParams }: Pick<PageProps<"/conversations">, "search
           view={view}
           viewHref={(key) => link({ view: key })}
           channels={channels}
+          agent={agent}
           admin={user.role === "admin"}
         />
       ) : (
@@ -222,6 +227,7 @@ function Thread({
   viewHref,
   channels,
   admin,
+  agent,
 }: {
   chosen: inbox.Conversation;
   messages: inbox.Message[];
@@ -231,6 +237,7 @@ function Thread({
   viewHref: (view: View) => string;
   channels: ChannelsOn;
   admin: boolean;
+  agent?: string;
 }) {
   // Why this tab's box cannot be used for this person, when it cannot.
   const refusal = (channel: inbox.Channel, address: string | null, noun: string, missing: string) =>
@@ -358,6 +365,7 @@ function Thread({
           conversationId={chosen.id}
           mode={view === "text" ? "sms" : view === "email" ? "email" : "comment"}
           blocked={view === "text" ? textRefusal : view === "email" ? emailRefusal : undefined}
+          agent={agent}
         />
       )}
     </section>
