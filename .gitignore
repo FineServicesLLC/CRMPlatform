@@ -53,3 +53,6 @@ next-env.d.ts
 
 # practice-run file store
 /.media/
+
+# The iPhone shell keeps its own packages
+/ios-app/node_modules/

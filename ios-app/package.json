@@ -1,0 +1,13 @@
+{
+  "name": "pipeline-hq-ios",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The iPhone app for Pipeline HQ: a native shell that opens the live site.",
+  "engines": { "node": ">=24" },
+  "scripts": { "sync": "cap sync ios" },
+  "dependencies": {
+    "@capacitor/cli": "9.1.1",
+    "@capacitor/core": "9.1.1",
+    "@capacitor/ios": "9.1.1"
+  }
+}
