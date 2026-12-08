@@ -250,6 +250,29 @@ describe("asking for a review", () => {
     expect((await reputation.getSettings(db, outsider)).reviewLink).toBeNull();
   });
 
+  it("saves the link and the wording apart, so changing one leaves the other", async () => {
+    await reputation.saveWording(db, owner, { smsBody: "Review us? {{review_link}}", emailSubject: "", emailBody: "" });
+    expect(await reputation.getSettings(db, owner)).toMatchObject({ reviewLink: "https://g.page/r/abc/review", smsBody: "Review us? {{review_link}}" });
+    await reputation.saveReviewLink(db, owner, "https://g.page/r/xyz/review");
+    expect(await reputation.getSettings(db, owner)).toMatchObject({ reviewLink: "https://g.page/r/xyz/review", smsBody: "Review us? {{review_link}}" });
+    await expect(reputation.saveReviewLink(db, rep, "https://g.page/r/nope")).rejects.toThrow(/admin/);
+    await reputation.saveWording(db, owner, { smsBody: "", emailSubject: "", emailBody: "" });
+    await reputation.saveReviewLink(db, owner, "https://g.page/r/abc/review");
+  });
+
+  it("looks the business up on Google by its name and town unless the admin types something else", async () => {
+    const start = await reputation.getSettings(db, owner);
+    expect(start.listingTyped).toBe(false);
+    expect(start.listing).toContain("Location A");
+    expect(reputation.listingFrameUrl("Fine Floors & Co, Chicago")).toBe("https://www.google.com/maps?q=Fine%20Floors%20%26%20Co%2C%20Chicago&output=embed");
+    expect(reputation.listingFrameUrl("  ")).toBeNull();
+    await expect(reputation.saveListing(db, rep, "x")).rejects.toThrow(/admin/);
+    await reputation.saveListing(db, owner, "  Fine   Floors Chicago IL ");
+    expect(await reputation.getSettings(db, owner)).toMatchObject({ listing: "Fine Floors Chicago IL", listingTyped: true, reviewLink: "https://g.page/r/abc/review" });
+    await reputation.saveListing(db, owner, "");
+    expect((await reputation.getSettings(db, owner)).listingTyped).toBe(false);
+  });
+
   it("sends by text with its own link, and counts the tap once", async () => {
     // The rep only sees contacts assigned to them, so cannot message this one.
     await expect(reputation.sendRequest(db, rep, ada, "SMS", { senders, siteBase: SITE })).rejects.toThrow(/not found/);

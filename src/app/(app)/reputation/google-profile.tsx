@@ -1,6 +1,7 @@
 import { ACTIVITY_DAYS, type ProfileView } from "@/lib/google-profile";
 import { formatAgo } from "@/lib/format";
 import { chooseProfileAction, disconnectProfileAction, refreshProfileAction } from "./actions";
+import { ListingLookup } from "./settings-forms";
 
 const card = "rounded-lg border border-line bg-background";
 const quiet = "h-9 rounded-md border border-line px-3 text-xs font-medium text-muted hover:text-foreground";
@@ -27,12 +28,15 @@ export function GoogleProfile({
   admin,
   ready,
   notice,
+  listing,
 }: {
   profile: ProfileView | null;
   admin: boolean;
   /** Google sign-in is switched on for this site. */
   ready: boolean;
   notice: { kind: "error" | "status"; text: string } | null;
+  /** Google's own card for the business, looked up by name. */
+  listing: { lookup: string; typed: boolean; frameUrl: string | null };
 }) {
   const snapshot = profile?.snapshot ?? null;
   const waiting = snapshot?.reviews.filter((review) => !review.reply).length ?? 0;
@@ -45,7 +49,7 @@ export function GoogleProfile({
           <p className="mt-0.5 break-words text-xs text-muted">
             {profile?.title
               ? `${profile.title}${profile.fetchedAt ? ` · updated ${formatAgo(profile.fetchedAt)}` : ""}`
-              : "Your star rating, reviews, and how many people found you on Google Search and Maps."}
+              : "Your listing as people see it on Google, live."}
           </p>
         </div>
         {profile && admin ? (
@@ -64,6 +68,26 @@ export function GoogleProfile({
         ) : null}
       </div>
 
+      {listing.frameUrl ? (
+        <div className="mt-4 overflow-hidden rounded-md border border-line">
+          {/* Google's own live card: name, stars, review count and the map. Nothing here is a copy. */}
+          <iframe
+            title="Your business on Google Maps"
+            src={listing.frameUrl}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            allowFullScreen
+            className="block h-72 w-full border-0 md:h-80"
+          />
+        </div>
+      ) : null}
+      {admin ? (
+        <details className="mt-2 text-xs text-muted">
+          <summary className="cursor-pointer">{listing.frameUrl ? "Not showing your business?" : "Show your Google listing here"}</summary>
+          <ListingLookup listing={listing.lookup} />
+        </details>
+      ) : null}
+
       {notice ? (
         <p role={notice.kind === "error" ? "alert" : "status"} className={`mt-4 rounded-md border border-line bg-surface p-3 text-sm ${notice.kind === "error" ? "text-danger" : ""}`}>
           {notice.text}
@@ -78,16 +102,18 @@ export function GoogleProfile({
           ) : ready ? (
             <>
               {/* A full page load on purpose: this leaves the app for Google's sign-in. */}
+              <p className="mb-3 text-sm">
+                Connect your profile to add each review with your replies, and how many people viewed, called and asked for directions.
+              </p>
               <a href="/api/google-profile/start" className={primary}>
                 Connect Google profile
               </a>
               <p className="mt-3 text-xs text-muted">
-                Sign in with the Google account that manages your Business Profile. We only read your rating, reviews and activity.
-                Nothing on your profile is changed.
+                Sign in with the Google account that manages your Business Profile. We only read it. Nothing on your profile is changed.
               </p>
             </>
           ) : (
-            <p className="rounded-md border border-line bg-surface p-3 text-sm">Google sign-in is not switched on for this site yet.</p>
+            <p className="rounded-md border border-line bg-surface p-3 text-sm">Each review with your replies, plus views, calls and direction requests, show here once Google sign-in is switched on for this site.</p>
           )}
         </div>
       ) : null}

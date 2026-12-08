@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { after } from "next/server";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { listContactOptions } from "@/lib/contacts";
 import { db } from "@/lib/db";
 import { formatAgo, formatDateTime } from "@/lib/format";
-import { getProfile } from "@/lib/google-profile";
+import { getProfile, refreshWhenViewed } from "@/lib/google-profile";
 import { appKeys } from "@/lib/mailboxes";
 import { channelsOn } from "@/lib/message-services";
-import { getSettings, getStats, listRequests } from "@/lib/reputation";
+import { getSettings, getStats, listingFrameUrl, listRequests } from "@/lib/reputation";
 import { requireUser } from "@/lib/session";
-import { saveReputationAction, sendReviewRequestAction } from "./actions";
+import { sendReviewRequestAction } from "./actions";
 import { GoogleProfile } from "./google-profile";
+import { ReviewLink, Wording } from "./settings-forms";
 
 export const metadata: Metadata = { title: "Reputation" };
 
@@ -47,6 +49,14 @@ async function Shown({ searchParams }: Pick<PageProps<"/reputation">, "searchPar
     channelsOn(db(), user.locationId),
     getProfile(db(), user.locationId),
   ]);
+  // Read Google again in the background when the saved numbers are getting old.
+  if (profile?.title) {
+    after(() =>
+      refreshWhenViewed(db(), user.locationId, appKeys("google"), (url, init) =>
+        fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(8000) }),
+      ).catch(() => undefined),
+    );
+  }
   const google = typeof params.google === "string" ? params.google : "";
   const why = typeof params.why === "string" ? params.why.slice(0, 300) : "";
   const notice =
@@ -62,7 +72,13 @@ async function Shown({ searchParams }: Pick<PageProps<"/reputation">, "searchPar
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="flex min-w-0 flex-col gap-4">
-        <GoogleProfile profile={profile} admin={admin} ready={Boolean(appKeys("google"))} notice={notice} />
+        <GoogleProfile
+          profile={profile}
+          admin={admin}
+          ready={Boolean(appKeys("google"))}
+          notice={notice}
+          listing={{ lookup: settings.listing, typed: settings.listingTyped, frameUrl: listingFrameUrl(profile?.title && !settings.listingTyped ? profile.title : settings.listing) }}
+        />
         <dl className="grid grid-cols-3 gap-3">
           {[
             ["Requests sent", String(stats.sent)],
@@ -106,7 +122,7 @@ async function Shown({ searchParams }: Pick<PageProps<"/reputation">, "searchPar
             <ul className="flex flex-col gap-2 text-sm text-muted">
               {settings.reviewLink ? null : (
                 <li>
-                  {admin ? "Add your review link in the box on this page." : "An admin needs to add the review link first."}
+                  {admin ? "Save your review link on this page first." : "An admin needs to add the review link first."}
                 </li>
               )}
               {channels.sms || channels.email ? null : (
@@ -159,47 +175,26 @@ async function Shown({ searchParams }: Pick<PageProps<"/reputation">, "searchPar
         </section>
       </div>
 
-      <section className={`${card} p-5`} aria-label="Review link and wording">
-        <h2 className="mb-4 text-base font-semibold">Review link and wording</h2>
+      <aside className="flex min-w-0 flex-col gap-4">
+        <section className={`${card} p-5`} aria-label="Review link">
+          <h2 className="mb-1 text-base font-semibold">Review link</h2>
+          <p className="mb-4 text-xs text-muted">Where a request sends your customer to leave the review.</p>
+          <ReviewLink key={settings.reviewLink ?? ""} link={settings.reviewLink} admin={admin} />
+        </section>
         {admin ? (
-          <ActionForm action={saveReputationAction} submitLabel="Save" className="flex flex-col gap-3">
-            <label className={labelClass}>
-              Your review link
-              <input
-                name="reviewLink"
-                defaultValue={settings.reviewLink ?? ""}
-                placeholder="https://g.page/r/..."
-                autoComplete="off"
-                className={inputClass}
-              />
-              <span>
-                For Google: search your business name on Google while signed in as the owner, press &quot;Ask for
-                reviews&quot;, and copy the link it shows.
-              </span>
-            </label>
-            <label className={labelClass}>
-              The text
-              <textarea name="smsBody" rows={4} maxLength={600} defaultValue={settings.smsBody} className={`${inputClass} h-auto py-2`} />
-            </label>
-            <label className={labelClass}>
-              Email subject
-              <input name="emailSubject" defaultValue={settings.emailSubject} autoComplete="off" className={inputClass} />
-            </label>
-            <label className={labelClass}>
-              The email
-              <textarea name="emailBody" rows={8} defaultValue={settings.emailBody} className={`${inputClass} h-auto py-2`} />
-              <span>
-                Keep {"{{review_link}}"} where the link should go. {"{{contact.first_name}}"} and {"{{business.name}}"} are
-                filled in for you.
-              </span>
-            </label>
-          </ActionForm>
-        ) : (
-          <p className="text-sm text-muted">
-            {settings.reviewLink ? "An admin has set the review link." : "An admin has not added a review link yet."}
-          </p>
-        )}
-      </section>
+          <details className={`${card} group p-5`} aria-label="Wording">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold [&::-webkit-details-marker]:hidden">
+              What the request says
+              <span className="text-xs font-medium text-accent group-open:hidden">Edit</span>
+              <span className="hidden text-xs font-medium text-muted group-open:inline">Close</span>
+            </summary>
+            <p className="mt-1 text-xs text-muted">The text and email your customer gets. It already works as written.</p>
+            <div className="mt-4">
+              <Wording smsBody={settings.smsBody} emailSubject={settings.emailSubject} emailBody={settings.emailBody} />
+            </div>
+          </details>
+        ) : null}
+      </aside>
     </div>
   );
 }

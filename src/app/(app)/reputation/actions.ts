@@ -24,18 +24,35 @@ async function attempt(run: () => Promise<void>, clear: boolean): Promise<Action
   return clear ? { saved: Date.now() } : {};
 }
 
-export async function saveReputationAction(_previous: ActionFormState, form: FormData): Promise<ActionFormState> {
+/** Edit forms on this page keep their boxes and say "Saved". */
+async function save(run: (user: Awaited<ReturnType<typeof requireUser>>) => Promise<void>): Promise<ActionFormState> {
   const user = await requireUser();
-  return attempt(
-    () =>
-      reputation.saveSettings(db(), user, {
-        reviewLink: text(form, "reviewLink"),
-        smsBody: text(form, "smsBody"),
-        emailSubject: text(form, "emailSubject"),
-        emailBody: text(form, "emailBody"),
-      }),
-    false,
+  try {
+    await run(user);
+  } catch (error) {
+    if (error instanceof reputation.ReputationError) return { error: error.message };
+    throw error;
+  }
+  refresh();
+  return { saved: Date.now() };
+}
+
+export async function saveReviewLinkAction(_previous: ActionFormState, form: FormData): Promise<ActionFormState> {
+  return save((user) => reputation.saveReviewLink(db(), user, text(form, "reviewLink")));
+}
+
+export async function removeReviewLinkAction(): Promise<void> {
+  await save((user) => reputation.saveReviewLink(db(), user, ""));
+}
+
+export async function saveWordingAction(_previous: ActionFormState, form: FormData): Promise<ActionFormState> {
+  return save((user) =>
+    reputation.saveWording(db(), user, { smsBody: text(form, "smsBody"), emailSubject: text(form, "emailSubject"), emailBody: text(form, "emailBody") }),
   );
+}
+
+export async function saveListingAction(_previous: ActionFormState, form: FormData): Promise<ActionFormState> {
+  return save((user) => reputation.saveListing(db(), user, text(form, "listing")));
 }
 
 export async function sendReviewRequestAction(_previous: ActionFormState, form: FormData): Promise<ActionFormState> {

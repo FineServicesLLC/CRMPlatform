@@ -27,3 +27,8 @@ create trigger google_profiles_touch before update on public.google_profiles
 
 alter table public.google_profiles enable row level security;
 revoke all on public.google_profiles from anon, authenticated;
+
+-- What to look up on Google Maps to show the business's own listing on the
+-- Reputation page. Empty means "the business name and town".
+alter table public.reputation_settings
+  add column google_listing text check (google_listing is null or length(google_listing) <= 200);

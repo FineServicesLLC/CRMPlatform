@@ -231,6 +231,20 @@ describe("a connected profile", () => {
     expect(await profile.refreshStaleProfiles(db, null, fetcher, later)).toBe(0);
   });
 
+  it("reads Google again when the page is opened and the numbers are over 15 minutes old", async () => {
+    await connect(owner);
+    const base = Math.max(Date.now(), NOW.getTime());
+    const soon = new Date(base + 5 * 60_000);
+    const later = new Date(base + 20 * 60_000);
+    calls.length = 0;
+    expect(await profile.refreshWhenViewed(db, s.locationA, keys, fetcher, soon)).toBe(false);
+    expect(await profile.refreshWhenViewed(db, s.locationA, null, fetcher, later)).toBe(false);
+    expect(calls).toHaveLength(0);
+    expect(await profile.refreshWhenViewed(db, s.locationA, keys, fetcher, later)).toBe(true);
+    expect(calls.some((call) => call.url.pathname.endsWith("/reviews"))).toBe(true);
+    expect(await profile.refreshWhenViewed(db, s.locationB, keys, fetcher, later)).toBe(false);
+  });
+
   it("says so when the Google account has no profile", async () => {
     google.locations = () => ({ body: {} });
     await connect(owner);

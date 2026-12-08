@@ -326,6 +326,28 @@ export async function getProfile(db: Db, locationId: string): Promise<ProfileVie
   });
 }
 
+const VIEW_STALE_MS = 15 * 60 * 1000;
+
+/**
+ * Called when someone opens Reputation: reads the profile again if what is
+ * saved is more than 15 minutes old, so new reviews show up on their own.
+ */
+export async function refreshWhenViewed(db: Db, locationId: string, keys: AppKeys | null, fetcher: Fetcher, now: Date = new Date()): Promise<boolean> {
+  if (!keys) return false;
+  const due = await db.asSystem((client) =>
+    client.query(
+      `update google_profiles set date_updated = now()
+        where location_id = $1 and profile_name is not null and coalesce(fetched_at, 'epoch') < $2 and date_updated < $2
+        returning location_id`,
+      [locationId, new Date(now.getTime() - VIEW_STALE_MS)],
+    ),
+  );
+  // The touch above means two people opening the page at once start one read, not two.
+  if (!due.rowCount) return false;
+  await refreshProfile(db, locationId, keys, fetcher, now);
+  return true;
+}
+
 /** The timer's pass: reads again the few profiles whose numbers have gone stale. */
 export async function refreshStaleProfiles(db: Db, keys: AppKeys | null, fetcher: Fetcher, now: Date = new Date(), limit = 5): Promise<number> {
   if (!keys) return 0;
