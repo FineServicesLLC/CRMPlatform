@@ -4,7 +4,8 @@ import { isId, type Actor } from "./contacts";
 import { sendFromSystem, type Senders } from "./conversations";
 import type { Db } from "./db";
 import { requestFromSystem } from "./reputation";
-import { fillBlanks } from "./blanks";
+import { fillBlanks, type BlankValues } from "./blanks";
+import { quoteLinkFor } from "./quote-link";
 
 export { fillBlanks };
 
@@ -639,23 +640,23 @@ async function doStep(
       return `Marked the opportunity ${config.status}`;
     }
     case "send_sms":
+    case "send_email": {
+      const body = String(config.body);
+      let blanks: BlankValues = contact;
+      if (/\{\{\s*quote_link\s*\}\}/i.test(body)) {
+        const link = await quoteLinkFor(client, location, contact.id);
+        if (!link) return "Skipped: the instant quote page is switched off";
+        blanks = { ...contact, quote_link: link };
+      }
       return sendFromSystem(
         client,
         { locationId: location, contactId: contact.id },
-        { channel: "SMS", body: fillBlanks(String(config.body), contact) },
+        action === "send_sms"
+          ? { channel: "SMS", body: fillBlanks(body, blanks) }
+          : { channel: "Email", subject: fillBlanks(String(config.subject), blanks), body: fillBlanks(body, blanks) },
         senders,
       );
-    case "send_email":
-      return sendFromSystem(
-        client,
-        { locationId: location, contactId: contact.id },
-        {
-          channel: "Email",
-          subject: fillBlanks(String(config.subject), contact),
-          body: fillBlanks(String(config.body), contact),
-        },
-        senders,
-      );
+    }
     case "ai_message": {
       const provider = String(config.provider);
       if (!isAiProvider(provider)) return "Skipped: choose Claude or ChatGPT for this step";

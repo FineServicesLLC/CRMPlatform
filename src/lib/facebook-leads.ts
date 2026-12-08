@@ -477,6 +477,17 @@ export async function processLead(db: Db, fetcher: Fetcher, leadRowId: string): 
         );
       }
 
+      // Tagged so a workflow can answer every ad lead straight away (e.g. with their price link).
+      await client.query("insert into tags (location_id, name) values ($1, 'facebook lead') on conflict (location_id, name) do nothing", [
+        location,
+      ]);
+      await client.query(
+        `insert into contact_tags (contact_id, tag_id, location_id)
+         select $2, t.id, t.location_id from tags t where t.location_id = $1 and t.name = 'facebook lead'
+         on conflict do nothing`,
+        [location, contactId],
+      );
+
       await client.query(
         "insert into notes (location_id, contact_id, title, body, date_added) values ($1, $2, 'Facebook lead', $3, $4)",
         [location, contactId, noteBody(lead, details), when],
