@@ -33,6 +33,7 @@ describe("migrations", () => {
       "20261207060000_payments.sql",
       "20261207070000_google_profile.sql",
       "20261207080000_media.sql",
+      "20261207090000_memberships.sql",
     ]);
   });
 
