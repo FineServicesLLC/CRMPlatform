@@ -8,6 +8,8 @@ import { createTestDb, seed, type Seed, type TestDb } from "./helpers/db";
 
 // Tuesday Dec 8 2026, 10 AM in Chicago.
 const NOW = new Date("2026-12-08T16:00:00Z");
+// Far in the future on purpose: runs are enrolled at the real clock time and must already be due.
+const RUN_NOW = new Date("2036-12-08T16:00:00Z");
 const SECRET = "test-secret";
 const from = (sender: string) => ({ sender, salt: "test-salt", secret: SECRET, now: NOW });
 
@@ -274,7 +276,7 @@ describe("the personal link for an ad lead", () => {
     await wf.setPublished(db, owner, id, true);
     const lead = await contacts.createContact(db, owner, { firstName: "Carl", phone: "3125550123", email: "carl@example.com" });
     await contacts.addTag(db, owner, lead, "Facebook lead");
-    await wf.runDueWorkflows(db, { now: NOW, senders });
+    await wf.runDueWorkflows(db, { now: RUN_NOW, senders });
     const link = `/q/${slug}?c=${lead}.`;
     const text = outbox.find((message) => message.to === "+13125550123")!;
     expect(text.body).toMatch(/^Hi Carl, thanks for reaching out about your floor\./);
@@ -289,7 +291,7 @@ describe("the personal link for an ad lead", () => {
     const before = outbox.length;
     const lead = await contacts.createContact(db, owner, { firstName: "Dee", phone: "3125550124" });
     await contacts.addTag(db, owner, lead, "facebook lead");
-    await wf.runDueWorkflows(db, { now: NOW, senders });
+    await wf.runDueWorkflows(db, { now: RUN_NOW, senders });
     expect(outbox.length).toBe(before);
     const run = await test.admin.query("select log from workflow_runs where contact_id = $1", [lead]);
     expect(JSON.stringify(run.rows[0].log)).toContain("instant quote page is switched off");

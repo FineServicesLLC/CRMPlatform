@@ -1,0 +1,14 @@
+{
+  "appId": "com.fineservicesllc.pipelinehq",
+  "appName": "Pipeline HQ",
+  "webDir": "www",
+  "backgroundColor": "#0a0a0a",
+  "server": {
+    "url": "https://fineservices-crm.netlify.app",
+    "allowNavigation": ["fineservices-crm.netlify.app"]
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}
