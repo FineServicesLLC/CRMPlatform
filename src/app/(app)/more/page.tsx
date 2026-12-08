@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/payments", label: "Payments", detail: "Estimates, invoices and who has paid" },
   { href: "/marketing", label: "Marketing", detail: "Send one text or email to many contacts" },
   { href: "/reputation", label: "Reputation", detail: "Ask customers for reviews" },
+  { href: "/media", label: "Media Storage", detail: "Job photos and documents" },
   { href: "/reporting", label: "Reporting", detail: "Leads, sources and results" },
   { href: "/sites", label: "Sites", detail: "Lead forms you can share by link" },
   { href: "/launchpad", label: "Launchpad", detail: "What is set up and what is left" },

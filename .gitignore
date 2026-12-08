@@ -50,3 +50,6 @@ next-env.d.ts
 *.sql.gz
 *.dump
 *.bundle
+
+# practice-run file store
+/.media/

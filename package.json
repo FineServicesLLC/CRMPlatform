@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
+    "@netlify/blobs": "^11.1.12",
     "better-auth": "^1.7.29",
     "next": "16.5.0",
     "pg": "^8.23.1",

@@ -22,7 +22,7 @@ const GROUPS: Item[][] = [
     { label: "Automation", href: "/automation", phone: false },
     { label: "Sites", href: "/sites", phone: false },
     { label: "Memberships" },
-    { label: "Media Storage" },
+    { label: "Media Storage", href: "/media", phone: false },
     { label: "Reputation", href: "/reputation", phone: false },
     { label: "Reporting", href: "/reporting", phone: false },
   ],
