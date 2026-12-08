@@ -5,7 +5,8 @@ import { createDb, type Db } from "../src/lib/db";
 import * as wf from "../src/lib/workflows";
 import { createTestDb, seed, type Seed, type TestDb } from "./helpers/db";
 
-const NOW = new Date("2026-12-08T16:00:00Z");
+// Far in the future on purpose: runs are enrolled at the real clock time and must already be due at NOW.
+const NOW = new Date("2036-12-08T16:00:00Z");
 const MINUTE = 60000;
 
 let test: TestDb;
