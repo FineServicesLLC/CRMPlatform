@@ -117,7 +117,7 @@ describe("setting up the page", () => {
     await expect(quotes.saveQuotePage(db, owner, settings({ packages: [{ name: "", low: "6", high: "8" }] }))).rejects.toThrow(/Name package 1/);
     await expect(quotes.saveQuotePage(db, owner, settings({ visitDays: [] }))).rejects.toThrow(/day/);
     await expect(quotes.saveQuotePage(db, owner, settings({ firstStart: "16:00", lastStart: "09:00" }))).rejects.toThrow(/before the earliest/);
-    await expect(quotes.saveQuotePage(db, owner, settings({ stageId: s.stageNew.replace(/.$/, "0") }))).rejects.toThrow(/stage/);
+    await expect(quotes.saveQuotePage(db, owner, settings({ stageId: s.stageNew.replace(/.$/, (last) => (last === "0" ? "1" : "0")) }))).rejects.toThrow(/stage/);
     await expect(quotes.saveQuotePage(db, rep, settings())).rejects.toThrow(/admin/);
   });
 
