@@ -8,6 +8,7 @@ const TABS = [
   { label: "Facebook leads", href: "/settings/facebook" },
   { label: "Import", href: "/settings/import" },
   { label: "Export", href: "/settings/export" },
+  { label: "Demo account", href: "/settings/demo" },
 ];
 
 export function SettingsHeader({ active }: { active: string }) {
