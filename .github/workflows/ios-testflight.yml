@@ -80,6 +80,9 @@ jobs:
             exit 1
           fi
 
+      - name: Ask Apple whether it accepts the key
+        run: ruby scripts/check-apple-key.rb "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" "$ASC_KEY_ID" "$ASC_ISSUER_ID"
+
       # Archived unsigned: a development profile needs a registered test device, which this
       # team does not have. The upload step signs it for the App Store instead.
       - name: Archive
