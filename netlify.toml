@@ -3,3 +3,5 @@
 [build]
   command = "npm run build"
   publish = ".next"
+  # Skip the site build (and its credits) when a change only touches the iPhone app or its build recipe.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)ios-app' ':(exclude).github/workflows/ios-testflight.yml'"
