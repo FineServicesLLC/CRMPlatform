@@ -80,6 +80,13 @@ jobs:
             exit 1
           fi
 
+      # A short fingerprint (not the key) so a pasted key can be compared with the file it came from.
+      - name: Show the key's fingerprint and the ID lengths
+        run: |
+          key="$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+          echo "key fingerprint: $(sed -e '/PRIVATE KEY/d' "$key" | tr -d '\n' | shasum -a 256 | cut -c1-8)"
+          echo "key id length: ${#ASC_KEY_ID} (expect 10), issuer id length: ${#ASC_ISSUER_ID} (expect 36)"
+
       - name: Ask Apple whether it accepts the key
         run: ruby scripts/check-apple-key.rb "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" "$ASC_KEY_ID" "$ASC_ISSUER_ID"
 
