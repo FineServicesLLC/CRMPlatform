@@ -14,12 +14,14 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: macos-latest
+    # GitHub's newest Mac image. Pinned so the build never slides back to an older Xcode.
+    runs-on: xcode-27
     timeout-minutes: 30
     defaults:
       run:
         working-directory: ios-app
     env:
+      XCODE_VERSION: "27.2"
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -31,6 +33,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+
+      - name: Use the pinned Xcode and show its iPhone SDK
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
 
       - name: Check the Apple settings are there
         env:
