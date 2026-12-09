@@ -62,7 +62,18 @@ jobs:
         run: |
           umask 077
           mkdir -p "$RUNNER_TEMP/keys"
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+          key="$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+          # A key pasted from Windows Notepad carries Windows line endings, which Xcode rejects.
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' | sed -e 's/[[:space:]]*$//' -e '/^$/d' > "$key"
+          # Say what shape the key has without ever printing it.
+          if ! head -n 1 "$key" | grep -q '^-----BEGIN PRIVATE KEY-----$'; then
+            echo "::error::ASC_KEY_P8 does not start with the BEGIN PRIVATE KEY line ($(wc -l < "$key") lines, $(wc -c < "$key") bytes). Paste the whole .p8 file again."
+            exit 1
+          fi
+          if ! openssl pkey -in "$key" -noout 2>/dev/null; then
+            echo "::error::ASC_KEY_P8 is not a readable private key ($(wc -l < "$key") lines, $(wc -c < "$key") bytes). Paste the whole .p8 file again."
+            exit 1
+          fi
 
       - name: Archive
         run: |
