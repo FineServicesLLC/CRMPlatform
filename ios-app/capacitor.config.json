@@ -5,10 +5,23 @@
   "backgroundColor": "#0a0a0a",
   "server": {
     "url": "https://fineservices-crm.netlify.app",
-    "allowNavigation": ["fineservices-crm.netlify.app"]
+    "allowNavigation": [
+      "fineservices-crm.netlify.app"
+    ]
   },
   "ios": {
     "contentInset": "never",
     "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SocialLogin": {
+      "providers": {
+        "google": true,
+        "apple": true,
+        "facebook": false,
+        "twitter": false
+      },
+      "logLevel": 1
+    }
   }
 }

@@ -25,6 +25,9 @@ jobs:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      # The "iOS" OAuth client from Google Cloud, for the Google sign-in sheet.
+      # Not a secret: it ships inside the app. Must match GOOGLE_IOS_CLIENT_ID on Netlify.
+      GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,7 +48,7 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           missing=0
-          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 GOOGLE_IOS_CLIENT_ID; do
             if [ -z "${!name}" ]; then echo "::error::$name is not set"; missing=1; fi
           done
           exit $missing
@@ -90,10 +93,14 @@ jobs:
       - name: Ask Apple whether it accepts the key
         run: ruby scripts/check-apple-key.rb "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" "$ASC_KEY_ID" "$ASC_ISSUER_ID"
 
-      # Archived unsigned: a development profile needs a registered test device, which this
-      # team does not have. The upload step signs it for the App Store instead.
+      # Archived with a throwaway ("ad hoc") signature: a development profile needs a
+      # registered test device, which this team does not have. The upload step signs it
+      # for the App Store instead. An ad hoc signature, unlike none at all, carries the
+      # app's entitlements (Sign in with Apple) through to that step.
       - name: Archive
         run: |
+          # Google's sign-in sheet returns to the app on the reversed iOS client ID.
+          scheme="com.googleusercontent.apps.${GOOGLE_IOS_CLIENT_ID%.apps.googleusercontent.com}"
           xcodebuild archive \
             -project ios/App/App.xcodeproj \
             -scheme App \
@@ -101,10 +108,27 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/PipelineHQ.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            GOOGLE_IOS_URL_SCHEME="$scheme" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+
+      - name: Check the app carries Sign in with Apple and the Google return address
+        run: |
+          bundle="$RUNNER_TEMP/PipelineHQ.xcarchive/Products/Applications/App.app"
+          codesign -d --entitlements :- "$bundle" > "$RUNNER_TEMP/entitlements.plist"
+          if ! grep -q com.apple.developer.applesignin "$RUNNER_TEMP/entitlements.plist"; then
+            echo "::error::The archived app is missing the Sign in with Apple entitlement."
+            exit 1
+          fi
+          if ! /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$bundle/Info.plist" | grep -q '^com.googleusercontent.apps.'; then
+            echo "::error::The app has no Google sign-in return address."
+            exit 1
+          fi
+          echo "Sign in with Apple entitlement and Google URL scheme are both present."
 
       - name: Upload to TestFlight
         run: |
