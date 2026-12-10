@@ -100,10 +100,13 @@ describe("signing in with Google or Apple", () => {
   const appleToken = (claims: Record<string, unknown>, audience = "com.fineservicesllc.pipelinehq") =>
     idToken(claims, "https://appleid.apple.com", audience);
 
-  const signIn = (provider: "google" | "apple", token: string, nonce?: string) =>
-    authModule.auth().api.signInSocial({
+  const signIn = async (provider: "google" | "apple", token: string, nonce?: string) => {
+    const result = await authModule.auth().api.signInSocial({
       body: { provider, idToken: { token, nonce }, callbackURL: "/dashboard" },
     });
+    if (!("user" in result)) throw new Error("expected a session, got a redirect");
+    return result;
+  };
 
   beforeAll(async () => {
     const keys = await generateKeyPair("RS256");
