@@ -1,3 +1,4 @@
+import { getSessionCookie } from "better-auth/cookies";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -19,6 +20,10 @@ export type CurrentUser = {
 export const currentUser = cache(async (): Promise<CurrentUser | null> => {
   // Read the request first: nothing below may run while pages are prebuilt.
   const requestHeaders = await headers();
+  // No sign-in cookie means nobody is signed in. Answering here, without
+  // asking the database, keeps the sign-in screen quick and lets the
+  // keep-warm timer run without waking the database.
+  if (!getSessionCookie(requestHeaders)) return null;
   const session = await auth().api.getSession({ headers: requestHeaders });
   if (!session) return null;
 
