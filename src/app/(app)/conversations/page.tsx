@@ -28,7 +28,7 @@ const VIEWS: { key: View; label: string }[] = [
 ];
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 const inputClass =
-  "h-9 min-w-0 rounded-md border border-line bg-background px-3 text-sm outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
+  "h-11 min-w-0 rounded-md border border-line bg-background px-3 text-base outline-none md:h-9 md:text-sm focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
 const smallButton = "h-8 rounded-md border border-line px-3 text-xs font-medium hover:bg-surface";
 
 export default function ConversationsPage({ searchParams }: PageProps<"/conversations">) {
@@ -93,28 +93,28 @@ async function Inbox({ searchParams }: Pick<PageProps<"/conversations">, "search
     <div className="flex min-h-0 flex-1 flex-col md:flex-row">
       <section
         aria-label="Conversation list"
-        className={`min-h-0 shrink-0 flex-col border-line bg-background md:flex md:w-80 md:border-r ${chosen ? "hidden" : "flex"}`}
+        className={`min-h-0 shrink-0 flex-col border-line md:flex md:w-80 md:border-r md:bg-background ${chosen ? "hidden" : "flex"}`}
       >
-        <div className="flex gap-4 border-b border-line px-4 pt-3 text-sm">
+        <div className="mx-4 flex rounded-md bg-line/80 p-0.5 text-sm md:mx-0 md:gap-4 md:rounded-none md:border-b md:border-line md:bg-transparent md:p-0 md:px-4 md:pt-3">
           {FILTERS.map((item) => (
             <Link
               key={item.key}
               href={link({ filter: item.key })}
               aria-current={filter === item.key ? "page" : undefined}
-              className={`pb-2 ${filter === item.key ? "border-b-2 border-accent font-medium text-accent" : "text-muted hover:text-foreground"}`}
+              className={`flex-1 rounded-[8px] py-1.5 text-center md:flex-none md:rounded-none md:py-0 md:pb-2 ${filter === item.key ? "bg-background font-semibold shadow-sm md:border-b-2 md:border-accent md:bg-transparent md:font-medium md:text-accent md:shadow-none" : "text-foreground hover:text-foreground md:text-muted"}`}
             >
               {item.label}
             </Link>
           ))}
         </div>
-        <form className="flex gap-2 border-b border-line p-3">
+        <form className="flex gap-2 px-4 pt-3 md:border-b md:border-line md:p-3">
           {filter !== "all" ? <input type="hidden" name="filter" value={filter} /> : null}
           <input type="search" name="q" defaultValue={search} placeholder="Search name, number or message" aria-label="Search conversations" className={`${inputClass} flex-1`} />
-          <button type="submit" className="h-9 rounded-md border border-line px-3 text-sm font-medium">
+          <button type="submit" className="hidden h-9 rounded-md border border-line px-3 text-sm font-medium md:block">
             Find
           </button>
         </form>
-        <form action={openConversationAction} className="flex gap-2 border-b border-line p-3">
+        <form action={openConversationAction} className="flex gap-2 px-4 pt-3 md:border-b md:border-line md:p-3">
           <select name="contactId" required defaultValue="" aria-label="Start a conversation with" className={`${inputClass} flex-1`}>
             <option value="" disabled>
               Start a conversation with…
@@ -125,11 +125,11 @@ async function Inbox({ searchParams }: Pick<PageProps<"/conversations">, "search
               </option>
             ))}
           </select>
-          <button type="submit" className="h-9 rounded-md bg-accent px-3 text-sm font-semibold text-white">
+          <button type="submit" className="h-11 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent md:h-9 md:px-3">
             Open
           </button>
         </form>
-        <ul className="min-h-0 flex-1 overflow-y-auto">
+        <ul className="mx-4 mt-4 min-h-0 overflow-hidden rounded-lg bg-background [&>li:last-child>a]:border-b-0 md:mx-0 md:mt-0 md:flex-1 md:overflow-y-auto md:rounded-none">
           {threads.length === 0 ? (
             <li className="p-6 text-center text-sm text-muted">
               {search || filter !== "all" ? "Nothing matches." : "No conversations yet. Pick a contact above to start one."}
@@ -142,25 +142,25 @@ async function Inbox({ searchParams }: Pick<PageProps<"/conversations">, "search
                 aria-current={chosen?.id === thread.id ? "true" : undefined}
                 className={`flex gap-3 border-b border-line px-4 py-3 ${chosen?.id === thread.id ? "bg-accent/10" : "hover:bg-surface"}`}
               >
-                <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-xs font-semibold text-accent">
+                <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-on-accent md:size-9 md:bg-accent/15 md:text-xs md:text-accent">
                   {initials(thread.contactName)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
-                    <span className={`min-w-0 flex-1 truncate text-sm ${thread.unreadCount ? "font-semibold" : "font-medium"}`}>
+                    <span className={`min-w-0 flex-1 truncate md:text-sm ${thread.unreadCount ? "font-semibold" : "font-medium"}`}>
                       {thread.starred ? <span aria-label="Starred">★ </span> : null}
                       {thread.contactName === thread.phone ? formatPhone(thread.phone) : thread.contactName}
                     </span>
-                    {thread.lastMessageAt ? <span className="shrink-0 text-xs text-muted">{formatAgo(thread.lastMessageAt)}</span> : null}
+                    {thread.lastMessageAt ? <span className="shrink-0 text-sm text-muted md:text-xs">{formatAgo(thread.lastMessageAt)}</span> : null}
                   </span>
                   <span className="flex items-center gap-2">
-                    <span className={`min-w-0 flex-1 truncate text-xs ${thread.unreadCount ? "text-foreground" : "text-muted"}`}>
+                    <span className={`min-w-0 flex-1 truncate text-sm md:text-xs ${thread.unreadCount ? "text-foreground" : "text-muted"}`}>
                       {thread.lastMessageBody
                         ? `${thread.lastMessageDirection === "outbound" ? "You: " : ""}${thread.lastMessageBody}`
                         : "No messages yet"}
                     </span>
                     {thread.unreadCount ? (
-                      <span className="shrink-0 rounded-full bg-accent px-1.5 text-[11px] font-semibold text-white" aria-label={`${thread.unreadCount} unread`}>
+                      <span className="shrink-0 rounded-full bg-accent px-1.5 text-[11px] font-semibold text-on-accent" aria-label={`${thread.unreadCount} unread`}>
                         {thread.unreadCount}
                       </span>
                     ) : null}
@@ -317,7 +317,7 @@ function Thread({
                       internal
                         ? "border border-amber-500/30 bg-amber-400/15"
                         : outbound
-                          ? "bg-accent text-white"
+                          ? "bg-accent text-on-accent"
                           : "border border-line bg-background"
                     }`}
                   >
@@ -351,7 +351,7 @@ function Thread({
           {admin ? (
             <Link
               href="/settings/messaging"
-              className="mt-3 flex h-11 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-white"
+              className="mt-3 flex h-11 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-on-accent"
             >
               Connect texting in Settings
             </Link>

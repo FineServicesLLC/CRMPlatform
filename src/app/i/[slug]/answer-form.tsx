@@ -22,7 +22,7 @@ export function AnswerForm({ slug, business }: { slug: string; business: string 
         name="answer"
         value="accepted"
         disabled={pending}
-        className="h-12 rounded-md bg-accent px-6 text-base font-semibold text-white disabled:opacity-60"
+        className="h-12 rounded-md bg-accent px-6 text-base font-semibold text-on-accent disabled:opacity-60"
       >
         Accept estimate
       </button>
@@ -43,7 +43,7 @@ export function PayForm({ slug, amount }: { slug: string; amount: string }) {
   return (
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="slug" value={slug} />
-      <button type="submit" disabled={pending} className="h-12 w-full rounded-md bg-accent px-6 text-base font-semibold text-white disabled:opacity-60 sm:w-fit">
+      <button type="submit" disabled={pending} className="h-12 w-full rounded-md bg-accent px-6 text-base font-semibold text-on-accent disabled:opacity-60 sm:w-fit">
         {pending ? "Opening the payment page…" : `Pay ${amount} by card`}
       </button>
       <p className="text-xs text-muted">You pay on a secure page run by Stripe. We never see your card number.</p>

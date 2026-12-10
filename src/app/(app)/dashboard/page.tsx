@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { Icon, type IconName } from "@/components/icons";
 import { getDashboard } from "@/lib/dashboard";
 import { db } from "@/lib/db";
 import { formatAgo, formatDateTime, formatMoney } from "@/lib/format";
@@ -23,15 +24,33 @@ export default function DashboardPage() {
   );
 }
 
-const card = "rounded-lg border border-line bg-background";
+const card = "overflow-hidden rounded-lg bg-background md:border md:border-line";
 const money = (value: number) => formatMoney(value).replace(/\.00$/, "");
+
+/** One line in "Needs you": a colored round icon, what needs doing, and a chevron. */
+function NeedsRow({ icon, tint, title, detail, href }: { icon: IconName; tint: string; title: string; detail: string; href: string }) {
+  return (
+    <li className="border-t border-line first:border-t-0">
+      <Link href={href} className="flex min-h-14 items-center gap-3 px-4 py-2.5">
+        <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full text-white ${tint}`}>
+          <Icon name={icon} size={20} strokeWidth={2} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{title}</span>
+          <span className="block truncate text-sm text-muted">{detail}</span>
+        </span>
+        <Icon name="chevron" size={18} strokeWidth={2.2} className="shrink-0 text-muted" />
+      </Link>
+    </li>
+  );
+}
 
 function Stat({ label, value, detail, href, alert }: { label: string; value: ReactNode; detail: ReactNode; href: string; alert?: boolean }) {
   return (
     <Link href={href} className={`${card} block p-4 hover:border-accent`}>
-      <p className="text-xs font-semibold text-muted">{label}</p>
-      <p className={`mt-1 text-2xl font-semibold tabular-nums ${alert ? "text-danger" : ""}`}>{value}</p>
-      <p className="mt-1 text-xs text-muted">{detail}</p>
+      <p className="text-[13px] font-medium text-muted md:text-xs md:font-semibold">{label}</p>
+      <p className={`mt-1 text-[28px] font-bold leading-tight tracking-tight tabular-nums md:text-2xl md:font-semibold ${alert ? "text-danger" : ""}`}>{value}</p>
+      <p className="mt-1 text-[13px] text-muted md:text-xs">{detail}</p>
     </Link>
   );
 }
@@ -46,6 +65,35 @@ async function Numbers() {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* On a phone the screen opens on what needs a person today, then the numbers. */}
+      <section aria-labelledby="needs-you" className="md:hidden">
+        <h2 id="needs-you" className="px-4 pb-1.5 text-[13px] font-semibold uppercase tracking-wide text-muted">
+          Needs you
+        </h2>
+        <ul className={card}>
+          {unworked.count > 0 ? (
+            <NeedsRow
+              icon="bell"
+              tint="bg-[#b45309]"
+              title={`${unworked.count} new ${unworked.count === 1 ? "lead" : "leads"} waiting`}
+              detail={`No first touch yet · ${money(unworked.value)}`}
+              href="/opportunities"
+            />
+          ) : null}
+          {tasks.overdue > 0 ? (
+            <NeedsRow
+              icon="check"
+              tint="bg-[#b42318]"
+              title={`${tasks.overdue} overdue ${tasks.overdue === 1 ? "task" : "tasks"}`}
+              detail={`${tasks.today} more due today`}
+              href="/tasks?show=overdue"
+            />
+          ) : null}
+          {unworked.count === 0 && tasks.overdue === 0 ? (
+            <NeedsRow icon="check" tint="bg-accent" title="You're all caught up" detail="No waiting leads or overdue tasks" href="/tasks" />
+          ) : null}
+        </ul>
+      </section>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat
           label="New leads, last 7 days"

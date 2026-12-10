@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   applicationName: APP_NAME,
   description: "Leads, conversations, pipeline and automation in one place.",
   // On an iPhone, "Add to Home Screen" opens the site full screen like an app.
-  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 
@@ -17,7 +17,10 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Lets the page reach under the notch and home bar; padding keeps content clear of them.
   viewportFit: "cover",
-  themeColor: "#16191d",
+  themeColor: [
+    { media: "(min-width: 48rem)", color: "#16191d" },
+    { color: "#f2f2f7" },
+  ],
 };
 
 // Runs before the first paint so a person who chose dark never sees a flash

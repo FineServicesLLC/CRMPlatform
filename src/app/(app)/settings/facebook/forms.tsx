@@ -33,7 +33,7 @@ function Outcome({ state, saved }: { state: FacebookFormState; saved: string }) 
   ) : null;
 }
 
-const primary = "h-10 rounded-md bg-accent px-4 text-sm font-semibold text-white disabled:opacity-60";
+const primary = "h-10 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent disabled:opacity-60";
 const secondary = "h-10 rounded-md border border-line px-4 text-sm font-semibold disabled:opacity-60";
 
 /** The Meta app's own ID and secret, entered once. */

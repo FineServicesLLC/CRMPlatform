@@ -78,7 +78,7 @@ export function LeadForm({ slug, questions, submitLabel }: { slug: string; quest
           {state.error}
         </p>
       ) : null}
-      <button type="submit" disabled={pending} className="h-12 rounded-md bg-accent px-5 text-base font-semibold text-white disabled:opacity-60">
+      <button type="submit" disabled={pending} className="h-12 rounded-md bg-accent px-5 text-base font-semibold text-on-accent disabled:opacity-60">
         {pending ? "Sending…" : submitLabel}
       </button>
     </form>

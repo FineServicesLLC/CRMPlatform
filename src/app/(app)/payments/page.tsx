@@ -92,7 +92,7 @@ async function Shown({ searchParams }: Pick<PageProps<"/payments">, "searchParam
                         </span>
                         <span className="text-sm font-semibold tabular-nums">{formatCents(row.totalCents)}</span>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${state.strong ? "bg-accent text-white" : "bg-surface text-muted"}`}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${state.strong ? "bg-accent text-on-accent" : "bg-surface text-muted"}`}
                         >
                           {state.label}
                         </span>

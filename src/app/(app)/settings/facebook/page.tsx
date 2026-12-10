@@ -46,7 +46,7 @@ async function Facebook({ searchParams }: Pick<PageProps<"/settings/facebook">, 
     pipeline.stages.map((stage) => ({ value: `${pipeline.id}:${stage.id}`, label: `${pipeline.name}: ${stage.name}` })),
   );
   const base = siteBase();
-  const connectButton = "flex h-10 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-white";
+  const connectButton = "flex h-10 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-on-accent";
   const waiting = leads.some((lead) => lead.status !== "imported");
 
   return (

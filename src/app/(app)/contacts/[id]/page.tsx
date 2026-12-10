@@ -304,7 +304,7 @@ async function TasksPanel({ contactId, actor, timezone }: PanelProps) {
                   type="submit"
                   aria-label={task.completed ? `Mark "${task.title}" not done` : `Mark "${task.title}" done`}
                   className={`mt-0.5 flex size-5 items-center justify-center rounded border text-xs ${
-                    task.completed ? "border-accent bg-accent text-white" : "border-line bg-background"
+                    task.completed ? "border-accent bg-accent text-on-accent" : "border-line bg-background"
                   }`}
                 >
                   {task.completed ? "✓" : ""}

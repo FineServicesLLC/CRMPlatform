@@ -7,12 +7,12 @@ import { removeReviewLinkAction, saveListingAction, saveReviewLinkAction, saveWo
 const inputClass =
   "h-10 w-full min-w-0 rounded-md border border-line bg-background px-3 text-sm text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
 const labelClass = "flex min-w-0 flex-col gap-1 text-xs text-muted";
-const primary = "h-9 shrink-0 rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-60";
+const primary = "h-9 shrink-0 rounded-md bg-accent px-4 text-sm font-medium text-on-accent disabled:opacity-60";
 const quiet = "h-9 shrink-0 rounded-md border border-line px-3 text-xs font-medium hover:border-accent hover:text-accent";
 
 function Tick() {
   return (
-    <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-bold text-white">
+    <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-bold text-on-accent">
       ✓
     </span>
   );

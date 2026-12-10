@@ -203,7 +203,7 @@ export function QuoteFlow({ quote, token }: { quote: PublicQuote; token: string 
                         onClick={() => setStart(slot.start)}
                         aria-pressed={slot.start === start}
                         className={`h-11 min-w-20 rounded-md border px-3 text-sm font-medium ${
-                          slot.start === start ? "border-accent bg-accent text-white" : "border-line bg-background"
+                          slot.start === start ? "border-accent bg-accent text-on-accent" : "border-line bg-background"
                         }`}
                       >
                         {slot.time}
@@ -307,7 +307,7 @@ export function QuoteFlow({ quote, token }: { quote: PublicQuote; token: string 
               {error}
             </p>
           ) : null}
-          <button type="submit" disabled={pending} className="h-12 rounded-md bg-accent px-5 text-base font-semibold text-white disabled:opacity-60">
+          <button type="submit" disabled={pending} className="h-12 rounded-md bg-accent px-5 text-base font-semibold text-on-accent disabled:opacity-60">
             {pending ? "Booking…" : "Book my visit"}
           </button>
         </form>

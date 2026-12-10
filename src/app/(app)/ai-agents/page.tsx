@@ -98,7 +98,7 @@ async function Shown() {
           <div className={`${card} flex flex-wrap items-center gap-3 p-4`}>
             <p className="min-w-0 flex-1 text-sm">{blocked} Agents can be set up now and start working once that is done.</p>
             {admin && status.pro ? (
-              <Link href="/settings/integrations" className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-semibold text-white">
+              <Link href="/settings/integrations" className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-semibold text-on-accent">
                 Open Integrations
               </Link>
             ) : null}
@@ -121,7 +121,7 @@ async function Shown() {
                 <h2 className="w-full min-w-0 break-words text-base font-semibold sm:w-auto sm:flex-1">{agent.name}</h2>
                 <span className="rounded-full bg-surface px-2 py-0.5 text-xs text-muted">{AI_PROVIDERS[agent.provider].label}</span>
                 {agent.main ? (
-                  <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-white">Used in Conversations</span>
+                  <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-on-accent">Used in Conversations</span>
                 ) : admin ? (
                   <form action={setMainAgentAction}>
                     <input type="hidden" name="id" value={agent.id} />

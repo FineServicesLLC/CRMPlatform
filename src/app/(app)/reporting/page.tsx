@@ -59,7 +59,7 @@ async function Numbers({ searchParams }: Pick<PageProps<"/reporting">, "searchPa
             href={`/reporting?days=${range}`}
             aria-current={range === days ? "page" : undefined}
             className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              range === days ? "bg-accent text-white" : "border border-line bg-background text-muted hover:text-foreground"
+              range === days ? "bg-accent text-on-accent" : "border border-line bg-background text-muted hover:text-foreground"
             }`}
           >
             Last {RANGE_LABEL[range]}

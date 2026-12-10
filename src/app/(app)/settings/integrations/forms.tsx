@@ -30,7 +30,7 @@ export function AiKeyForm({ provider, label, hint, model, saved }: { provider: s
         <button
           type="submit"
           disabled={pending}
-          className={`h-10 rounded-md px-4 text-sm font-semibold disabled:opacity-60 ${saved ? "border border-line" : "bg-accent text-white"}`}
+          className={`h-10 rounded-md px-4 text-sm font-semibold disabled:opacity-60 ${saved ? "border border-line" : "bg-accent text-on-accent"}`}
         >
           {pending ? `Checking with ${label}…` : saved ? "Replace key" : `Connect ${label}`}
         </button>

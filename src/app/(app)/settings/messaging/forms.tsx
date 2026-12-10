@@ -33,7 +33,7 @@ function Outcome({ state }: { state: ServiceFormState }) {
   ) : null;
 }
 
-const primary = "h-10 rounded-md bg-accent px-4 text-sm font-semibold text-white disabled:opacity-60";
+const primary = "h-10 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent disabled:opacity-60";
 const secondary = "h-10 rounded-md border border-line px-4 text-sm font-semibold disabled:opacity-60";
 
 export function QuoKeyForm({ saved }: { saved: boolean }) {

@@ -35,7 +35,7 @@ export function DemoForm() {
       <button
         type="submit"
         disabled={pending}
-        className="w-fit rounded-md bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+        className="w-fit rounded-md bg-accent px-4 py-2 text-sm font-medium text-on-accent disabled:opacity-60"
       >
         {pending ? "Creating…" : "Create demo account"}
       </button>

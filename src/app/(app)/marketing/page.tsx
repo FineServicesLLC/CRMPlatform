@@ -71,7 +71,7 @@ async function Campaigns() {
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      campaign.status === "sent" || campaign.status === "sending" ? "bg-accent text-white" : "bg-surface text-muted"
+                      campaign.status === "sent" || campaign.status === "sending" ? "bg-accent text-on-accent" : "bg-surface text-muted"
                     }`}
                   >
                     {STATUS_LABEL[campaign.status]}

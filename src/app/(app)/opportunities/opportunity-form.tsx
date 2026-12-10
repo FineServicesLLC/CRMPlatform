@@ -85,7 +85,7 @@ export function OpportunityForm({ action, pipelines, contacts, statuses, initial
       <Field label="Opportunity value" name="value" inputMode="decimal" autoComplete="off" defaultValue={values.value} />
       <Field label="Opportunity source" name="source" autoComplete="off" defaultValue={values.source} />
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={pending} className="h-10 rounded-md bg-accent px-4 text-sm font-semibold text-white disabled:opacity-60">
+        <button type="submit" disabled={pending} className="h-10 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent disabled:opacity-60">
           {pending ? "Saving…" : submitLabel}
         </button>
         {state.error ? (

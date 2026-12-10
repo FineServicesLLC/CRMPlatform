@@ -49,7 +49,7 @@ async function Setup() {
             <span
               aria-hidden="true"
               className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-                step.done ? "bg-accent text-white" : "border border-line text-muted"
+                step.done ? "bg-accent text-on-accent" : "border border-line text-muted"
               }`}
             >
               {step.done ? "✓" : ""}
@@ -65,7 +65,7 @@ async function Setup() {
             <Link
               href={step.href}
               className={`flex h-10 shrink-0 items-center rounded-md px-4 text-sm font-semibold ${
-                step.done ? "border border-line" : "bg-accent text-white"
+                step.done ? "border border-line" : "bg-accent text-on-accent"
               }`}
             >
               {step.action}

@@ -42,7 +42,7 @@ async function Forms() {
                     {form.submissions} {form.submissions === 1 ? "answer" : "answers"}
                     {form.lastAt ? ` · last ${formatAgo(form.lastAt)}` : ""}
                   </span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${form.isActive ? "bg-accent text-white" : "bg-surface text-muted"}`}>
+                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${form.isActive ? "bg-accent text-on-accent" : "bg-surface text-muted"}`}>
                     {form.isActive ? "On" : "Off"}
                   </span>
                 </Link>

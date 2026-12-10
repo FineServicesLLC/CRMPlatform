@@ -16,7 +16,7 @@ export default function CalendarsPage({ searchParams }: PageProps<"/calendars">)
     <>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-background px-6 py-3">
         <h1 className="text-lg font-semibold">Calendars</h1>
-        <Link href="/calendars/new" className="flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-white">
+        <Link href="/calendars/new" className="flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent">
           + New appointment
         </Link>
       </header>

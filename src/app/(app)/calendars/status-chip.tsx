@@ -3,7 +3,7 @@ import { STATUS_LABELS, type AppointmentStatus } from "@/lib/calendar";
 const TONE: Record<AppointmentStatus, string> = {
   confirmed: "bg-accent/10 text-accent",
   new: "bg-surface text-muted",
-  showed: "bg-accent text-white",
+  showed: "bg-accent text-on-accent",
   noshow: "bg-danger/10 text-danger",
   cancelled: "bg-surface text-muted line-through",
   invalid: "bg-surface text-muted line-through",

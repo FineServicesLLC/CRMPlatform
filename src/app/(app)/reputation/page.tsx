@@ -160,7 +160,7 @@ async function Shown({ searchParams }: Pick<PageProps<"/reputation">, "searchPar
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      request.status === "failed" ? "bg-surface text-danger" : request.clickedAt ? "bg-accent text-white" : "bg-surface text-muted"
+                      request.status === "failed" ? "bg-surface text-danger" : request.clickedAt ? "bg-accent text-on-accent" : "bg-surface text-muted"
                     }`}
                     title={request.result ?? undefined}
                   >

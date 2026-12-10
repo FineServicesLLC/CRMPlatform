@@ -5,7 +5,7 @@ import { ListingLookup } from "./settings-forms";
 
 const card = "rounded-lg border border-line bg-background";
 const quiet = "h-9 rounded-md border border-line px-3 text-xs font-medium text-muted hover:text-foreground";
-const primary = "flex h-10 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-white";
+const primary = "flex h-10 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-on-accent";
 
 function Stars({ count }: { count: number }) {
   return (
