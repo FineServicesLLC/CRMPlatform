@@ -265,6 +265,30 @@ export async function fetchFormQuestions(fetcher: Fetcher, pageAccessToken: stri
   return (await readFormQuestions(fetcher, pageAccessToken, formId)).questions;
 }
 
+/** The choices an admin saved for a form, for when Meta will not share it. */
+async function savedForm(db: Db, locationId: string, formId: string | null | undefined): Promise<FormQuestion[] | null> {
+  if (!formId) return null;
+  return db.asSystem(async (client) => {
+    const row = await client.query("select questions from facebook_forms where location_id = $1 and form_id = $2", [locationId, formId]);
+    const questions = row.rows[0]?.questions;
+    return Array.isArray(questions) && questions.length ? (questions as FormQuestion[]) : null;
+  });
+}
+
+/** The form's questions from Meta, or else the ones saved on the settings screen. */
+async function questionsFor(
+  db: Db,
+  fetcher: Fetcher,
+  pageAccessToken: string,
+  locationId: string,
+  formId: string | null | undefined,
+): Promise<{ questions: FormQuestion[] | null; error: string | null }> {
+  const read = await readFormQuestions(fetcher, pageAccessToken, formId);
+  if (read.questions) return read;
+  if (read.error) console.error("facebook lead form questions not read", formId, read.error);
+  return { questions: await savedForm(db, locationId, formId), error: read.error };
+}
+
 /** Tells Meta to send this Page's new leads to the app. */
 export async function subscribePage(fetcher: Fetcher, pageId: string, pageAccessToken: string): Promise<void> {
   const url = `${GRAPH}/${encodeURIComponent(pageId)}/subscribed_apps?subscribed_fields=leadgen`;
@@ -488,8 +512,7 @@ export async function processLead(db: Db, fetcher: Fetcher, leadRowId: string): 
 
   try {
     const fetched = await fetchLead(fetcher, pending.page_access_token, pending.leadgen_id);
-    const form = await readFormQuestions(fetcher, pending.page_access_token, fetched.form_id ?? pending.form_id);
-    if (form.error) console.error("facebook lead form questions not read", leadRowId, form.error);
+    const form = await questionsFor(db, fetcher, pending.page_access_token, pending.location_id, fetched.form_id ?? pending.form_id);
     const details: LeadDetails = { ...fetched, form_questions: form.questions, form_questions_error: form.error };
     const lead = mapLead(details);
     if (!lead.email && !lead.phone && !lead.firstName && !lead.lastName) {
@@ -677,8 +700,7 @@ export async function refreshAnswers(db: Db, fetcher: Fetcher, locationId: strin
   let fixed = 0;
   for (const row of rows) {
     const details = row.details as LeadDetails;
-    const { questions, error } = await readFormQuestions(fetcher, row.page_access_token, details.form_id ?? row.form_id);
-    if (error) console.error("facebook lead form questions not read", row.id, error);
+    const { questions, error } = await questionsFor(db, fetcher, row.page_access_token, row.location_id, details.form_id ?? row.form_id);
     const before = noteBody(mapLead(details, null), details);
     const updated: LeadDetails = { ...details, form_questions: questions, form_questions_error: error };
     const lead = mapLead(updated);
@@ -695,6 +717,97 @@ export async function refreshAnswers(db: Db, fetcher: Fetcher, locationId: strin
     if (questions) fixed++;
   }
   return fixed;
+}
+
+export type FormToTeach = {
+  formId: string;
+  /** Leads from this form whose choices are still shown as keys. */
+  leads: number;
+  questions: { key: string; label: string; choices: string[]; seen: string[] }[];
+};
+
+const CHOICE_KEY = /^o[0-9]{1,3}$/;
+
+/**
+ * Forms whose leads came in with bare choice keys because Meta would not
+ * share the form, with the questions that need their choices typed in.
+ */
+export async function listFormsToTeach(db: Db, actor: Actor): Promise<FormToTeach[]> {
+  return db.asSystem(async (client) => {
+    await requireAdmin(client, actor);
+    const leads = await client.query(
+      `select coalesce(l.details ->> 'form_id', l.form_id) as form_id, l.details
+         from facebook_leads l
+        where l.location_id = $1 and l.status = 'imported' and l.details is not null
+          and jsonb_typeof(l.details -> 'form_questions') is distinct from 'array'
+        order by l.received_at desc limit 200`,
+      [actor.locationId],
+    );
+    const saved = await client.query("select form_id, questions from facebook_forms where location_id = $1", [actor.locationId]);
+    const savedByForm = new Map(saved.rows.map((row) => [row.form_id as string, (row.questions ?? []) as FormQuestion[]]));
+    const forms = new Map<string, FormToTeach>();
+    for (const row of leads.rows) {
+      const formId = String(row.form_id ?? "");
+      if (!/^[0-9]{1,30}$/.test(formId)) continue;
+      const form = forms.get(formId) ?? { formId, leads: 0, questions: [] };
+      form.leads++;
+      for (const field of (row.details as LeadDetails).field_data ?? []) {
+        const key = String(field.name ?? "").trim();
+        const values = (field.values ?? []).map((value) => String(value ?? "").trim());
+        if (!key || STANDARD[key.toLowerCase()] || !values.some((value) => CHOICE_KEY.test(value))) continue;
+        let question = form.questions.find((item) => item.key === key);
+        if (!question) {
+          const known = savedByForm.get(formId)?.find((item) => item.key === key);
+          question = {
+            key,
+            label: known?.label ?? readable(key),
+            choices: (known?.options ?? []).map((option) => String(option.value ?? "")),
+            seen: [],
+          };
+          form.questions.push(question);
+        }
+        for (const value of values) if (CHOICE_KEY.test(value) && !question.seen.includes(value)) question.seen.push(value);
+      }
+      forms.set(formId, form);
+    }
+    for (const form of forms.values()) for (const question of form.questions) question.seen.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+    return [...forms.values()].filter((form) => form.questions.length);
+  });
+}
+
+/**
+ * Saves a form's choices as typed on the settings screen, in the order the
+ * form shows them: the first is "o0", the second "o1" and so on, the way
+ * Meta numbers them.
+ */
+export async function saveFormChoices(
+  db: Db,
+  actor: Actor,
+  formId: string,
+  questions: { key: string; label: string; choices: string[] }[],
+): Promise<void> {
+  if (!/^[0-9]{1,30}$/.test(formId)) throw new FacebookError("That form was not found.");
+  const cleaned: FormQuestion[] = questions
+    .map((question) => ({
+      key: question.key.trim().slice(0, 300),
+      label: question.label.trim().slice(0, 300) || readable(question.key.trim()),
+      type: "CUSTOM",
+      options: question.choices
+        .map((choice) => choice.trim().slice(0, 300))
+        .filter(Boolean)
+        .slice(0, 100)
+        .map((value, index) => ({ key: `o${index}`, value })),
+    }))
+    .filter((question) => question.key && question.options.length);
+  if (!cleaned.length) throw new FacebookError("Type the choices, one per line, in the order the form shows them.");
+  await db.asSystem(async (client) => {
+    await requireAdmin(client, actor);
+    await client.query(
+      `insert into facebook_forms (location_id, form_id, questions) values ($1, $2, $3)
+       on conflict (location_id, form_id) do update set questions = excluded.questions, date_updated = now()`,
+      [actor.locationId, formId, JSON.stringify(cleaned)],
+    );
+  });
 }
 
 /** Tries again the leads that are stored but not imported yet. Returns how many came through. */

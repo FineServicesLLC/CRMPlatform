@@ -2,7 +2,8 @@
 
 import { useActionState, useTransition, type FormEvent } from "react";
 import { Field } from "@/components/field";
-import { choosePageAction, saveAppAction, setLeadStageAction, type FacebookFormState } from "./actions";
+import { choosePageAction, saveAppAction, saveFormChoicesAction, setLeadStageAction, type FacebookFormState } from "./actions";
+import type { FormToTeach } from "@/lib/facebook-leads";
 
 type Action = (previous: FacebookFormState, form: FormData) => Promise<FacebookFormState>;
 
@@ -107,6 +108,45 @@ export function StageForm({ stage, stages }: { stage: string; stages: { value: s
           {pending ? "Saving…" : "Save"}
         </button>
         <Outcome state={state} saved="Saved." />
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Facebook sends a tapped choice as a code ("o0" is the first choice). When
+ * Meta will not share the form, the choices are typed here once per form.
+ */
+export function FormChoicesForm({ form }: { form: FormToTeach }) {
+  const { state, pending, onSubmit } = useKeptForm(saveFormChoicesAction);
+  const box =
+    "rounded-md border border-line bg-background px-3 py-2 text-base font-normal outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <input type="hidden" name="formId" value={form.formId} />
+      <p className="text-sm text-muted">
+        Form {form.formId}, {form.leads} {form.leads === 1 ? "lead" : "leads"}. For each question, type its choices one per line, in the
+        order the form shows them.
+      </p>
+      {form.questions.map((question, index) => (
+        <fieldset key={question.key} className="flex flex-col gap-2">
+          <input type="hidden" name={`q${index}_key`} value={question.key} />
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Question
+            <input name={`q${index}_label`} defaultValue={question.label} className={`h-10 ${box}`} />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Choices, first to last
+            <textarea name={`q${index}_choices`} defaultValue={question.choices.join("\n")} rows={4} className={box} />
+            <span className="text-xs font-normal text-muted">Codes received so far: {question.seen.join(", ")}</span>
+          </label>
+        </fieldset>
+      ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={pending} className={primary}>
+          {pending ? "Saving…" : "Save choices"}
+        </button>
+        <Outcome state={state} saved="Saved. Those leads now show the real answers." />
       </div>
     </form>
   );
