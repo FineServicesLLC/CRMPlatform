@@ -69,3 +69,85 @@ for (const b of builds.data) {
 }
 if (!fixes) console.log("- Nothing needed fixing.");
 console.log(`\nInternal groups: ${internal.map((g) => g.attributes.name).join(", ") || "none"}`);
+
+// Optional: invite one outside tester to the newest processed build.
+const inviteEmail = process.env.INVITE_EMAIL?.trim();
+if (inviteEmail) {
+  const groupName = process.env.OUTSIDE_GROUP?.trim() || "Outside testers";
+  const outside = groups.data.find((g) => !g.attributes.isInternalGroup && g.attributes.name === groupName);
+  if (!outside) throw new Error(`No outside tester group called "${groupName}"`);
+  console.log(`\n### Outside tester invite (${groupName})\n`);
+
+  const newest = builds.data.find((b) => b.attributes.processingState === "VALID");
+  if (!newest) throw new Error("No processed build yet; try again in a few minutes.");
+  const version = newest.attributes.version;
+  const have = new Set((newest.relationships.betaGroups?.data ?? []).map((g) => g.id));
+  if (!have.has(outside.id)) {
+    await api(`/betaGroups/${outside.id}/relationships/builds`, {
+      method: "POST",
+      body: JSON.stringify({ data: [{ type: "builds", id: newest.id }] }),
+    });
+    console.log(`- Build ${version}: added to "${groupName}".`);
+  }
+
+  const notes = await api(`/builds/${newest.id}/betaBuildLocalizations`);
+  if (!notes.data.some((l) => l.attributes.whatsNew)) {
+    const text = "Try signing in with Google or Apple, then add a contact, a job and a calendar event.";
+    const existing = notes.data[0];
+    await api(existing ? `/betaBuildLocalizations/${existing.id}` : "/betaBuildLocalizations", {
+      method: existing ? "PATCH" : "POST",
+      body: JSON.stringify(
+        existing
+          ? { data: { type: "betaBuildLocalizations", id: existing.id, attributes: { whatsNew: text } } }
+          : {
+              data: {
+                type: "betaBuildLocalizations",
+                attributes: { locale: "en-US", whatsNew: text },
+                relationships: { build: { data: { type: "builds", id: newest.id } } },
+              },
+            },
+      ),
+    });
+    console.log(`- Build ${version}: added "What to Test" notes.`);
+  }
+
+  const detail = await api(`/builds/${newest.id}/buildBetaDetail`);
+  const externalState = detail.data.attributes.externalBuildState;
+  if (["READY_FOR_BETA_SUBMISSION", "MISSING_EXPORT_COMPLIANCE"].includes(externalState)) {
+    await api("/betaAppReviewSubmissions", {
+      method: "POST",
+      body: JSON.stringify({
+        data: { type: "betaAppReviewSubmissions", relationships: { build: { data: { type: "builds", id: newest.id } } } },
+      }),
+    });
+    console.log(`- Build ${version}: sent to Apple's beta review (usually under a day).`);
+  } else {
+    console.log(`- Build ${version}: outside testing state is ${externalState}.`);
+  }
+
+  const found = await api(`/betaTesters?filter[email]=${encodeURIComponent(inviteEmail)}`);
+  if (found.data[0]) {
+    await api(`/betaGroups/${outside.id}/relationships/betaTesters`, {
+      method: "POST",
+      body: JSON.stringify({ data: [{ type: "betaTesters", id: found.data[0].id }] }),
+    });
+  } else {
+    await api("/betaTesters", {
+      method: "POST",
+      body: JSON.stringify({
+        data: {
+          type: "betaTesters",
+          attributes: {
+            email: inviteEmail,
+            firstName: process.env.INVITE_FIRST_NAME?.trim() || undefined,
+            lastName: process.env.INVITE_LAST_NAME?.trim() || undefined,
+          },
+          relationships: { betaGroups: { data: [{ type: "betaGroups", id: outside.id }] } },
+        },
+      }),
+    });
+  }
+  console.log(`- Invited ${inviteEmail} to "${groupName}". Apple emails the invite once the build is approved for outside testing.`);
+  const g = outside.attributes;
+  console.log(`- Public link: ${g.publicLinkEnabled && g.publicLink ? g.publicLink : "off"}`);
+}
