@@ -86,6 +86,20 @@ export type LeadDetails = {
   platform?: string;
   is_organic?: boolean;
   field_data?: { name?: string; values?: unknown[] }[];
+  /** The form's questions, saved alongside so stored answers can be read later. */
+  form_questions?: FormQuestion[] | null;
+};
+
+/**
+ * One question on a Meta lead form. A multiple-choice answer arrives as the
+ * option's key (for example "o2"), not the words the person tapped, so the
+ * options are needed to turn it back into "ASAP" or "$5,000+".
+ */
+export type FormQuestion = {
+  key: string;
+  label?: string;
+  type?: string;
+  options?: { key?: string; value?: string }[];
 };
 
 export type MappedLead = {
@@ -126,8 +140,23 @@ const readable = (key: string) => {
   return words ? words[0].toUpperCase() + words.slice(1) : key;
 };
 
-/** Turns a lead form's answers into contact fields plus the leftover answers. */
-export function mapLead(details: LeadDetails): MappedLead {
+/** Answer values with any option keys swapped for the option's words. */
+function answerText(question: FormQuestion | undefined, values: unknown[]): string {
+  const words = new Map((question?.options ?? []).map((option) => [String(option.key ?? ""), String(option.value ?? "").trim()]));
+  return values
+    .map((value) => String(value ?? "").trim())
+    .map((value) => words.get(value) || value)
+    .filter(Boolean)
+    .join(", ")
+    .slice(0, 2000);
+}
+
+/**
+ * Turns a lead form's answers into contact fields plus the leftover answers.
+ * With the form's questions, each answer is shown under the question as it
+ * was asked and with the choice's own words.
+ */
+export function mapLead(details: LeadDetails, questions: FormQuestion[] | null = details.form_questions ?? null): MappedLead {
   const lead: MappedLead = {
     firstName: null,
     lastName: null,
@@ -142,20 +171,18 @@ export function mapLead(details: LeadDetails): MappedLead {
     answers: [],
   };
   let fullName: string | null = null;
+  const asked = new Map((questions ?? []).map((question) => [String(question.key ?? ""), question]));
   for (const field of details.field_data ?? []) {
     const key = String(field.name ?? "").trim();
-    const answer = (field.values ?? [])
-      .map((value) => String(value ?? "").trim())
-      .filter(Boolean)
-      .join(", ")
-      .slice(0, 2000);
+    const question = asked.get(key);
+    const answer = answerText(question, field.values ?? []);
     if (!key || !answer) continue;
     const target = STANDARD[key.toLowerCase()];
     if (target === "fullName") fullName = answer;
     else if (target === "email") lead.email ??= /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(answer) ? answer.toLowerCase() : null;
     else if (target === "phone") lead.phone ??= normalizePhone(answer);
     else if (target) lead[target] ??= answer.slice(0, 200);
-    else lead.answers.push({ question: readable(key), answer });
+    else lead.answers.push({ question: question?.label?.trim() || readable(key), answer });
   }
   if (fullName && !lead.firstName && !lead.lastName) {
     const parts = fullName.split(/\s+/);
@@ -194,6 +221,33 @@ export async function fetchLead(fetcher: Fetcher, pageAccessToken: string, leadg
     throw new FacebookError(graphMessage(body, response.status));
   }
   throw new FacebookError("Facebook did not return the lead.");
+}
+
+/**
+ * Reads a lead form's questions and their choices. Best effort: a lead is
+ * still imported when Meta will not share them, only with less readable
+ * answers, so this returns null rather than failing.
+ */
+export async function fetchFormQuestions(fetcher: Fetcher, pageAccessToken: string, formId: string | null | undefined): Promise<FormQuestion[] | null> {
+  if (!formId || !/^[0-9]{1,30}$/.test(formId)) return null;
+  try {
+    const url = `${GRAPH}/${encodeURIComponent(formId)}?fields=questions`;
+    const response = await fetcher(url, withToken(pageAccessToken));
+    const body = (await response.json().catch(() => null)) as { questions?: unknown } | null;
+    if (!response.ok || !Array.isArray(body?.questions)) return null;
+    return body.questions
+      .filter((question): question is FormQuestion => typeof (question as FormQuestion)?.key === "string")
+      .map((question) => ({
+        key: question.key,
+        label: typeof question.label === "string" ? question.label.slice(0, 300) : undefined,
+        type: typeof question.type === "string" ? question.type : undefined,
+        options: Array.isArray(question.options)
+          ? question.options.map((option) => ({ key: String(option?.key ?? ""), value: String(option?.value ?? "").slice(0, 300) }))
+          : undefined,
+      }));
+  } catch {
+    return null;
+  }
 }
 
 /** Tells Meta to send this Page's new leads to the app. */
@@ -411,7 +465,9 @@ export async function processLead(db: Db, fetcher: Fetcher, leadRowId: string): 
   if (!pending) return false;
 
   try {
-    const details = await fetchLead(fetcher, pending.page_access_token, pending.leadgen_id);
+    const fetched = await fetchLead(fetcher, pending.page_access_token, pending.leadgen_id);
+    const questions = await fetchFormQuestions(fetcher, pending.page_access_token, fetched.form_id ?? pending.form_id);
+    const details: LeadDetails = { ...fetched, form_questions: questions };
     const lead = mapLead(details);
     if (!lead.email && !lead.phone && !lead.firstName && !lead.lastName) {
       throw new FacebookError("The lead has no name, email or phone number.");
@@ -492,6 +548,7 @@ export async function processLead(db: Db, fetcher: Fetcher, leadRowId: string): 
         "insert into notes (location_id, contact_id, title, body, date_added) values ($1, $2, 'Facebook lead', $3, $4)",
         [location, contactId, noteBody(lead, details), when],
       );
+      await fillCustomFields(client, location, contactId, lead.answers);
 
       let opportunityId: string | null = null;
       if (pending.pipeline_id && pending.pipeline_stage_id) {
@@ -533,6 +590,87 @@ export async function processLead(db: Db, fetcher: Fetcher, leadRowId: string): 
     if (!(error instanceof FacebookError)) console.error("facebook lead failed", leadRowId, message);
     return false;
   }
+}
+
+/**
+ * Puts form answers into the contact's custom fields whose name matches the
+ * question ("Budget range" fills "Budget Range"). Only empty fields are
+ * filled, and only with a value the field accepts, so nothing typed in by
+ * the business is overwritten and a choice that is not on the list is skipped.
+ */
+async function fillCustomFields(client: PoolClient, location: string, contactId: string, answers: MappedLead["answers"]): Promise<void> {
+  if (!answers.length) return;
+  const fields = await client.query(
+    `select id, name, data_type, options from custom_fields
+      where location_id = $1 and object_key = 'contact' and not is_folder
+        and data_type not in ('FILE_UPLOAD', 'PHONE', 'EMAIL', 'DATE', 'NUMERICAL', 'MONETORY')
+        and lower(trim(name)) = any($2::text[])`,
+    [location, answers.map(({ question }) => question.trim().toLowerCase())],
+  );
+  for (const field of fields.rows) {
+    const found = answers.find(({ question }) => question.trim().toLowerCase() === String(field.name).trim().toLowerCase());
+    if (!found) continue;
+    const options: string[] = Array.isArray(field.options) ? field.options.map(String) : [];
+    const many = ["CHECKBOX", "MULTIPLE_OPTIONS", "TEXTBOX_LIST"].includes(field.data_type);
+    const picked = many ? found.answer.split(/,\s*/) : [found.answer];
+    const choice = (value: string) => options.find((option) => option.trim().toLowerCase() === value.trim().toLowerCase());
+    let value: string | string[];
+    if (["SINGLE_OPTIONS", "RADIO", "CHECKBOX", "MULTIPLE_OPTIONS"].includes(field.data_type)) {
+      const matched = picked.map(choice);
+      if (matched.some((item) => !item)) continue;
+      value = many ? (matched as string[]) : (matched[0] as string);
+    } else {
+      value = many ? picked : found.answer;
+    }
+    await client.query(
+      `insert into contact_custom_field_values (contact_id, custom_field_id, location_id, value)
+       values ($1, $2, $3, $4::jsonb) on conflict (contact_id, custom_field_id) do nothing`,
+      [contactId, field.id, location, JSON.stringify(value)],
+    );
+  }
+}
+
+/**
+ * Leads saved before the form's questions were read show raw choice keys
+ * ("Budget range: o0"). This reads each such lead's form from Meta, rewrites
+ * its note with the real questions and answers, and fills matching custom
+ * fields. A lead is looked at once; `again` looks again at those where Meta
+ * did not share the form last time. Returns how many leads were fixed.
+ */
+export async function refreshAnswers(db: Db, fetcher: Fetcher, locationId: string | null = null, again = false, limit = 25): Promise<number> {
+  const rows = await db.asSystem(async (client) => {
+    const result = await client.query(
+      `select l.id, l.location_id, l.contact_id, l.details, l.form_id, fc.page_access_token
+         from facebook_leads l
+         join facebook_connections fc on fc.location_id = l.location_id and fc.page_id = l.page_id
+        where l.status = 'imported' and l.details is not null and l.contact_id is not null
+          and ($1::uuid is null or l.location_id = $1)
+          and (not (l.details ? 'form_questions') or ($2 and jsonb_typeof(l.details -> 'form_questions') <> 'array'))
+        order by l.received_at desc limit $3`,
+      [locationId, again, limit],
+    );
+    return result.rows;
+  });
+  let fixed = 0;
+  for (const row of rows) {
+    const details = row.details as LeadDetails;
+    const questions = await fetchFormQuestions(fetcher, row.page_access_token, details.form_id ?? row.form_id);
+    const before = noteBody(mapLead(details, null), details);
+    const updated: LeadDetails = { ...details, form_questions: questions };
+    const lead = mapLead(updated);
+    await db.asSystem(async (client) => {
+      if (questions) {
+        await client.query(
+          "update notes set body = $3 where location_id = $1 and contact_id = $2 and title = 'Facebook lead' and body = $4",
+          [row.location_id, row.contact_id, noteBody(lead, updated), before],
+        );
+        await fillCustomFields(client, row.location_id, row.contact_id, lead.answers);
+      }
+      await client.query("update facebook_leads set details = $2 where id = $1", [row.id, JSON.stringify(updated)]);
+    });
+    if (questions) fixed++;
+  }
+  return fixed;
 }
 
 /** Tries again the leads that are stored but not imported yet. Returns how many came through. */
