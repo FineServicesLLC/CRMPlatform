@@ -1,6 +1,7 @@
 import { auth, MIN_PASSWORD_LENGTH } from "./auth";
 import type { PoolClient } from "pg";
 import { db } from "./db";
+import { addStarterPipeline } from "./opportunities";
 
 export type NewOwner = {
   name: string;
@@ -63,6 +64,7 @@ export async function createOwner(input: NewOwner): Promise<{ userId: string; lo
       "insert into public.location_users (location_id, user_id, role) values ($1, $2, 'admin')",
       [locationId, userId],
     );
+    await addStarterPipeline(client, locationId);
     return { userId, locationId };
   });
 }
@@ -196,7 +198,7 @@ export async function seedPracticeBusiness(client: PoolClient, userId: string, e
 
 /**
  * Runs after Google or Apple creates a brand-new sign-in: that person gets
- * their own empty business, set up the same way as the owner's, and is its
+ * their own business, with no customers and one plain starter pipeline, and is its
  * admin. They never get access to anyone else's.
  */
 export async function giveOwnBusiness(user: { id: string; name?: string | null; email: string }): Promise<void> {
@@ -213,5 +215,7 @@ export async function giveOwnBusiness(user: { id: string; name?: string | null; 
       "insert into public.location_users (location_id, user_id, role) values ($1, $2, 'admin')",
       [location.rows[0].id, user.id],
     );
+    // A plain starting point they can rename, reorder or delete to fit their own business.
+    await addStarterPipeline(client, location.rows[0].id);
   });
 }

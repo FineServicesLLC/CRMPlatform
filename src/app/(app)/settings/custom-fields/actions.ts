@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { createField, deleteField, FieldError } from "@/lib/custom-fields";
+import { createField, deleteField, FieldError, renameField } from "@/lib/custom-fields";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 
@@ -39,4 +39,16 @@ export async function deleteFieldAction(form: FormData): Promise<void> {
   const user = await requireUser();
   await deleteField(db(), { userId: user.userId, locationId: user.locationId }, text(form, "fieldId"));
   refresh();
+}
+
+export async function renameFieldAction(_previous: FieldFormState, form: FormData): Promise<FieldFormState> {
+  const user = await requireUser();
+  try {
+    await renameField(db(), { userId: user.userId, locationId: user.locationId }, text(form, "fieldId"), text(form, "name"));
+  } catch (error) {
+    if (error instanceof FieldError) return { error: error.message };
+    throw error;
+  }
+  refresh();
+  return { saved: true };
 }
