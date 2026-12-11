@@ -63,6 +63,11 @@ async function BoardView({ searchParams }: Pick<PageProps<"/opportunities">, "se
         <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-semibold text-accent">
           {board.count} {board.count === 1 ? "opportunity" : "opportunities"}
         </span>
+        {user.role === "admin" ? (
+          <Link href="/opportunities/pipelines" className="text-xs font-medium text-accent">
+            Edit stages
+          </Link>
+        ) : null}
         <input type="search" name="q" defaultValue={search} placeholder="Search opportunities" aria-label="Search opportunities" className={`${inputClass} min-w-48 flex-1 md:ml-auto md:w-56 md:min-w-0 md:flex-none`} />
         <button type="submit" className="h-12 rounded-2xl md:rounded-md border border-line bg-background px-3 text-sm font-medium md:h-9">
           Show

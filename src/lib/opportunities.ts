@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import type { Db } from "./db";
 import { isId, type Actor } from "./contacts";
 
@@ -83,6 +84,172 @@ export async function createPipeline(db: Db, actor: Actor, rawName: string, rawS
       [actor.locationId, id, stages],
     );
     return id;
+  });
+}
+
+/** The pipeline a brand-new business starts with. Every part of it can be renamed, reordered or deleted. */
+export const STARTER_PIPELINE = { name: "Sales", stages: ["New lead", "Contacted", "Quote sent", "Scheduled", "Done"] };
+
+/** Gives a business with no pipelines the starter one. Runs inside the caller's transaction. */
+export async function addStarterPipeline(client: PoolClient, locationId: string): Promise<void> {
+  const pipeline = await client.query("insert into pipelines (location_id, name) values ($1, $2) returning id", [
+    locationId,
+    STARTER_PIPELINE.name,
+  ]);
+  await client.query(
+    `insert into pipeline_stages (location_id, pipeline_id, name, position)
+     select $1, $2, stage, position - 1 from unnest($3::text[]) with ordinality as t(stage, position)`,
+    [locationId, pipeline.rows[0].id, STARTER_PIPELINE.stages],
+  );
+}
+
+const NO_PIPELINE = "That pipeline was not found.";
+const NO_STAGE = "That stage was not found.";
+
+type Client = PoolClient;
+
+async function requireAdmin(client: Client, actor: Actor) {
+  const admin = await client.query("select public.is_location_admin($1) as ok", [actor.locationId]);
+  if (!admin.rows[0].ok) throw new OpportunityError("Only an admin can change pipelines.");
+}
+
+const cleanName = (raw: string, what: string) => {
+  const name = raw.trim();
+  if (!name) throw new OpportunityError(`Give the ${what} a name.`);
+  if (name.length > 100) throw new OpportunityError(`Keep the ${what} name under 100 characters.`);
+  return name;
+};
+
+/**
+ * Opportunities still on the board block a delete, so nothing disappears by
+ * surprise. Ones already deleted (or whose contact was deleted) are hidden
+ * everywhere, so they are cleared out of the way instead.
+ */
+async function clearForDelete(client: Client, actor: Actor, column: "pipeline_id" | "pipeline_stage_id", id: string, what: string) {
+  const showing = await client.query(
+    `select count(*)::int as n from opportunities o join contacts c on c.id = o.contact_id
+      where o.${column} = $1 and o.location_id = $2 and o.deleted_at is null and c.deleted_at is null`,
+    [id, actor.locationId],
+  );
+  const n = showing.rows[0].n as number;
+  if (n > 0) {
+    throw new OpportunityError(
+      `This ${what} still has ${n} ${n === 1 ? "opportunity" : "opportunities"}. Move ${n === 1 ? "it" : "them"} to another ${what} first, then delete it.`,
+    );
+  }
+  await client.query(`delete from opportunities where ${column} = $1 and location_id = $2`, [id, actor.locationId]);
+}
+
+/** Puts a pipeline's stages back to positions 0, 1, 2… in their current order. */
+async function renumber(client: Client, pipelineId: string) {
+  await client.query(
+    `update pipeline_stages s set position = t.n - 1
+       from (select id, row_number() over (order by position, date_added) as n from pipeline_stages where pipeline_id = $1) t
+      where s.id = t.id and s.position <> t.n - 1`,
+    [pipelineId],
+  );
+}
+
+async function findStage(client: Client, actor: Actor, stageId: string) {
+  if (!isId(stageId)) throw new OpportunityError(NO_STAGE);
+  const stage = await client.query("select id, pipeline_id, position from pipeline_stages where id = $1 and location_id = $2", [
+    stageId,
+    actor.locationId,
+  ]);
+  if (!stage.rowCount) throw new OpportunityError(NO_STAGE);
+  return stage.rows[0] as { id: string; pipeline_id: string; position: number };
+}
+
+async function stageNameTaken(client: Client, pipelineId: string, name: string, exceptId?: string) {
+  const taken = await client.query(
+    "select 1 from pipeline_stages where pipeline_id = $1 and lower(name) = lower($2) and id is distinct from $3::uuid",
+    [pipelineId, name, exceptId ?? null],
+  );
+  if (taken.rowCount) throw new OpportunityError("This pipeline already has a stage with that name.");
+}
+
+export async function renamePipeline(db: Db, actor: Actor, pipelineId: string, rawName: string): Promise<void> {
+  const name = cleanName(rawName, "pipeline");
+  if (!isId(pipelineId)) throw new OpportunityError(NO_PIPELINE);
+  await db.withUser(actor.userId, async (client) => {
+    await requireAdmin(client, actor);
+    const result = await client.query("update pipelines set name = $1 where id = $2 and location_id = $3", [
+      name,
+      pipelineId,
+      actor.locationId,
+    ]);
+    if (!result.rowCount) throw new OpportunityError(NO_PIPELINE);
+  });
+}
+
+/** Refused while opportunities are still on it. */
+export async function deletePipeline(db: Db, actor: Actor, pipelineId: string): Promise<void> {
+  if (!isId(pipelineId)) throw new OpportunityError(NO_PIPELINE);
+  await db.withUser(actor.userId, async (client) => {
+    await requireAdmin(client, actor);
+    const found = await client.query("select 1 from pipelines where id = $1 and location_id = $2", [pipelineId, actor.locationId]);
+    if (!found.rowCount) throw new OpportunityError(NO_PIPELINE);
+    await clearForDelete(client, actor, "pipeline_id", pipelineId, "pipeline");
+    await client.query("delete from pipelines where id = $1 and location_id = $2", [pipelineId, actor.locationId]);
+  });
+}
+
+/** Adds a stage at the end of the pipeline. */
+export async function addStage(db: Db, actor: Actor, pipelineId: string, rawName: string): Promise<string> {
+  const name = cleanName(rawName, "stage");
+  if (!isId(pipelineId)) throw new OpportunityError(NO_PIPELINE);
+  return db.withUser(actor.userId, async (client) => {
+    await requireAdmin(client, actor);
+    const found = await client.query("select 1 from pipelines where id = $1 and location_id = $2", [pipelineId, actor.locationId]);
+    if (!found.rowCount) throw new OpportunityError(NO_PIPELINE);
+    await stageNameTaken(client, pipelineId, name);
+    const created = await client.query(
+      `insert into pipeline_stages (location_id, pipeline_id, name, position)
+       select $1, $2, $3, coalesce(max(position), -1) + 1 from pipeline_stages where pipeline_id = $2
+       returning id`,
+      [actor.locationId, pipelineId, name],
+    );
+    return created.rows[0].id as string;
+  });
+}
+
+export async function renameStage(db: Db, actor: Actor, stageId: string, rawName: string): Promise<void> {
+  const name = cleanName(rawName, "stage");
+  await db.withUser(actor.userId, async (client) => {
+    await requireAdmin(client, actor);
+    const stage = await findStage(client, actor, stageId);
+    await stageNameTaken(client, stage.pipeline_id, name, stage.id);
+    await client.query("update pipeline_stages set name = $1 where id = $2", [name, stage.id]);
+  });
+}
+
+/** Swaps a stage with the one before it (-1) or after it (+1). */
+export async function moveStage(db: Db, actor: Actor, stageId: string, direction: -1 | 1): Promise<void> {
+  await db.withUser(actor.userId, async (client) => {
+    await requireAdmin(client, actor);
+    const stage = await findStage(client, actor, stageId);
+    await renumber(client, stage.pipeline_id);
+    const ordered = await client.query("select id from pipeline_stages where pipeline_id = $1 order by position", [stage.pipeline_id]);
+    const ids = ordered.rows.map((row: { id: string }) => row.id);
+    const from = ids.indexOf(stage.id);
+    const to = from + direction;
+    if (to < 0 || to >= ids.length) return;
+    // The (pipeline, position) rule is checked at commit, so the swap can pass through a duplicate.
+    await client.query("update pipeline_stages set position = $1 where id = $2", [to, ids[from]]);
+    await client.query("update pipeline_stages set position = $1 where id = $2", [from, ids[to]]);
+  });
+}
+
+/** Refused while opportunities are still in it, and for a pipeline's last stage. */
+export async function deleteStage(db: Db, actor: Actor, stageId: string): Promise<void> {
+  await db.withUser(actor.userId, async (client) => {
+    await requireAdmin(client, actor);
+    const stage = await findStage(client, actor, stageId);
+    const count = await client.query("select count(*)::int as n from pipeline_stages where pipeline_id = $1", [stage.pipeline_id]);
+    if (count.rows[0].n <= 1) throw new OpportunityError("A pipeline needs at least one stage. Delete the pipeline instead.");
+    await clearForDelete(client, actor, "pipeline_stage_id", stage.id, "stage");
+    await client.query("delete from pipeline_stages where id = $1", [stage.id]);
+    await renumber(client, stage.pipeline_id);
   });
 }
 

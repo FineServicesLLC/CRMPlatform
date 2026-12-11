@@ -74,3 +74,46 @@ export async function createPipelineAction(_previous: OpportunityFormState, form
   refresh();
   return { saved: true };
 }
+
+export type PipelineEditState = { error?: string; saved?: string };
+
+/**
+ * Every change to an existing pipeline goes through here: the button pressed
+ * says which one ("op"), so one card can show one message whatever was done.
+ */
+export async function editPipelineAction(_previous: PipelineEditState, form: FormData): Promise<PipelineEditState> {
+  const who = await actor();
+  const op = text(form, "op");
+  const pipelineId = text(form, "pipelineId");
+  const stageId = text(form, "stageId");
+  try {
+    switch (op) {
+      case "renamePipeline":
+        await opps.renamePipeline(db(), who, pipelineId, text(form, "name"));
+        break;
+      case "deletePipeline":
+        await opps.deletePipeline(db(), who, pipelineId);
+        break;
+      case "addStage":
+        await opps.addStage(db(), who, pipelineId, text(form, "name"));
+        break;
+      case "renameStage":
+        await opps.renameStage(db(), who, stageId, text(form, "name"));
+        break;
+      case "stageUp":
+      case "stageDown":
+        await opps.moveStage(db(), who, stageId, op === "stageUp" ? -1 : 1);
+        break;
+      case "deleteStage":
+        await opps.deleteStage(db(), who, stageId);
+        break;
+      default:
+        return { error: "Something went wrong. Try again." };
+    }
+  } catch (error) {
+    if (error instanceof opps.OpportunityError) return { error: error.message };
+    throw error;
+  }
+  refresh();
+  return { saved: op === "deletePipeline" ? "Deleted" : "Saved" };
+}

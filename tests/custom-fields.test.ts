@@ -84,6 +84,22 @@ describe("custom field definitions", () => {
   });
 });
 
+describe("renaming a custom field", () => {
+  it("changes the name people see and keeps the key", async () => {
+    const [feet] = (await fields.listFields(db, owner, "contact")).filter((f) => f.name === "Square Feet");
+    await fields.renameField(db, owner, feet.id, " Area (sq ft) ");
+    const renamed = (await fields.listFields(db, owner, "contact")).find((f) => f.id === feet.id)!;
+    expect([renamed.name, renamed.key]).toEqual(["Area (sq ft)", "contact.square_feet"]);
+    await expect(fields.renameField(db, owner, feet.id, "budget range")).rejects.toThrow(/already exists/);
+    await expect(fields.renameField(db, owner, feet.id, " ")).rejects.toThrow(/name/);
+    for (const actor of [rep, intruder]) {
+      await expect(fields.renameField(db, actor, feet.id, "Mine")).rejects.toThrow(/Only an admin/);
+    }
+    await expect(fields.renameField(db, outsider, feet.id, "Mine")).rejects.toThrow(/not found/);
+    await fields.renameField(db, owner, feet.id, "Square Feet");
+  });
+});
+
 describe("custom field values", () => {
   const text = { name: "Field", options: [] as string[] };
 

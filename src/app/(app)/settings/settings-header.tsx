@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 const TABS = [
+  { label: "Business", href: "/settings/business" },
   { label: "Team", href: "/settings/team" },
   { label: "Appearance", href: "/settings/appearance" },
   { label: "Custom fields", href: "/settings/custom-fields" },
