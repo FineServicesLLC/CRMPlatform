@@ -36,7 +36,14 @@ function build() {
     secret: signingSecret(connectionString),
     database: pool,
     user: { modelName: "users" },
-    session: { modelName: "sessions" },
+    session: {
+      modelName: "sessions",
+      // A login lasts 60 days and is pushed forward each day it is used, so
+      // the owner's browser (and the daily ads check that reads it) stays
+      // signed in. Better Auth's default of 7 days signed people out too often.
+      expiresIn: SESSION_DAYS * 24 * 60 * 60,
+      updateAge: 24 * 60 * 60,
+    },
     account: {
       modelName: "accounts",
       accountLinking: {
@@ -69,6 +76,9 @@ function build() {
 }
 
 export const MIN_PASSWORD_LENGTH = 12;
+
+/** How long a login lasts without being used. */
+export const SESSION_DAYS = 60;
 
 type Auth = ReturnType<typeof build>;
 let shared: Auth | undefined;
