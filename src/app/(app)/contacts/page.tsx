@@ -28,7 +28,7 @@ export default function ContactsPage({ searchParams }: PageProps<"/contacts">) {
 const first = (value: string | string[] | undefined) =>
   (Array.isArray(value) ? value[0] : value) ?? "";
 const inputClass =
-  "h-11 rounded-md border border-line bg-background px-3 text-base outline-none md:h-9 md:text-sm focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
+  "h-12 rounded-2xl md:rounded-md border border-line bg-background px-3 text-base outline-none md:h-9 md:text-sm focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
 
 async function ContactList({
   searchParams,
@@ -67,14 +67,14 @@ async function ContactList({
           />
           <button
             type="submit"
-            className="h-11 rounded-md border border-line bg-background px-3 text-sm font-medium md:h-9"
+            className="h-12 rounded-2xl md:rounded-md border border-line bg-background px-3 text-sm font-medium md:h-9"
           >
             Search
           </button>
         </form>
         <Link
           href="/contacts/new"
-          className="ml-auto flex h-11 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-semibold text-on-accent md:ml-0 md:h-9"
+          className="ml-auto flex h-12 items-center gap-1.5 rounded-2xl md:rounded-md bg-accent px-3 text-sm font-semibold text-on-accent md:ml-0 md:h-9"
         >
           <Icon name="plus" size={18} strokeWidth={2.4} className="md:hidden" />
           Add contact
@@ -90,7 +90,7 @@ async function ContactList({
       ) : (
         <>
           {/* On a phone: one row each, with the number a thumb-tap away from a call. */}
-          <ul className="divide-y divide-line overflow-hidden rounded-lg bg-background md:hidden">
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-background md:hidden">
             {rows.map((contact) => (
               <li key={contact.id} className="flex items-center gap-2 pl-4 pr-3">
                 <Link
@@ -99,12 +99,12 @@ async function ContactList({
                 >
                   <span
                     aria-hidden="true"
-                    className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-on-accent"
+                    className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent/15 font-bold text-accent"
                   >
                     {initials(contact.name)}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate font-medium">
+                    <span className="block truncate text-[17px] font-semibold">
                       {contact.name ?? "(no name)"}
                     </span>
                     <span className="block truncate text-sm text-muted tabular-nums">
@@ -118,18 +118,18 @@ async function ContactList({
                   <Link
                     prefetch={false} href={`/conversations?contact=${contact.id}&view=text`}
                     aria-label={`Text ${contact.name ?? "this contact"}`}
-                    className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent"
+                    className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface text-accent"
                   >
-                    <Icon name="inbox" size={20} strokeWidth={2} />
+                    <Icon name="inbox" size={20} strokeWidth={2.2} />
                   </Link>
                 ) : null}
                 {contact.phone ? (
                   <a
                     href={`tel:${contact.phone}`}
                     aria-label={`Call ${contact.name ?? "this contact"}`}
-                    className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent"
+                    className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent"
                   >
-                    <Icon name="phone" size={20} strokeWidth={2} />
+                    <Icon name="phone" size={20} strokeWidth={2.4} />
                   </a>
                 ) : null}
               </li>

@@ -319,16 +319,16 @@ describe("light or dark", () => {
   const themeOf = async (userId: string) =>
     (await test.admin.query("select theme from users where id = $1", [userId])).rows[0].theme;
 
-  it("starts everyone on light", async () => {
-    expect(await themeOf(s.owner)).toBe("light");
+  it("starts everyone on dark", async () => {
+    expect(await themeOf(s.owner)).toBe("dark");
   });
 
   it("lets a person change their own and nobody else's", async () => {
-    await test.as(s.owner, (client) => client.query("update users set theme = 'dark' where id = $1", [s.owner]));
-    expect(await themeOf(s.owner)).toBe("dark");
-    const other = await test.as(s.owner, (client) => client.query("update users set theme = 'dark' where id = $1", [s.rep]));
+    await test.as(s.owner, (client) => client.query("update users set theme = 'light' where id = $1", [s.owner]));
+    expect(await themeOf(s.owner)).toBe("light");
+    const other = await test.as(s.owner, (client) => client.query("update users set theme = 'light' where id = $1", [s.rep]));
     expect(other.rowCount).toBe(0);
-    expect(await themeOf(s.rep)).toBe("light");
+    expect(await themeOf(s.rep)).toBe("dark");
   });
 
   it("only takes light or dark", async () => {

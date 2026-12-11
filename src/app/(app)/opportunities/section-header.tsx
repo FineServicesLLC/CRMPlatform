@@ -10,7 +10,10 @@ const TABS: { label: string; href?: string }[] = [
 export function SectionHeader({ active = "Opportunities" }: { active?: string }) {
   return (
     <header className="flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-line bg-background px-6 pt-4">
-      <h1 className="text-lg font-semibold md:pb-3">Opportunities</h1>
+      <h1 className="text-lg font-semibold md:pb-3">
+        <span className="md:hidden">Pipeline</span>
+        <span className="hidden md:inline">Opportunities</span>
+      </h1>
       <div className="-mx-1 flex gap-1 overflow-x-auto pb-1 text-sm md:mx-0 md:gap-5 md:pb-0">
         {TABS.map((tab) =>
           tab.href ? (

@@ -38,14 +38,14 @@ const isActive = (pathname: string, item: Item) => {
   return pathname === base || pathname.startsWith(`${base}/`);
 };
 
-/** On a phone: the built parts as a floating glass tab bar, in thumb reach. */
+/** On a phone: the built parts as a tab bar along the bottom, in thumb reach. */
 export function PhoneTabs() {
   const pathname = usePathname();
   const built = GROUPS.flat().filter((item) => item.href && item.phone !== false);
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-40 flex h-16 items-center rounded-full bg-background/92 p-1 shadow-[0_8px_30px_rgba(0,0,0,0.12)] ring-1 ring-line backdrop-blur-xl backdrop-saturate-150 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-surface/90 px-2 pb-[env(safe-area-inset-bottom)] pt-2 backdrop-blur-xl backdrop-saturate-150 md:hidden"
     >
       {built.map((item) => {
         const active = isActive(pathname, item);
@@ -54,11 +54,15 @@ export function PhoneTabs() {
             key={item.label}
             href={item.href!}
             aria-current={active ? "page" : undefined}
-            className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[10px] font-semibold ${
-              active ? "bg-accent/10 text-accent" : "text-foreground"
+            className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-start gap-1 px-1 text-[11px] font-semibold ${
+              active ? "text-accent" : "text-muted"
             }`}
           >
-            {item.icon ? <Icon name={item.icon} size={24} strokeWidth={active ? 2.2 : 1.8} /> : null}
+            {item.icon ? (
+              <span className={`flex h-8 w-11 items-center justify-center rounded-xl ${active ? "bg-accent/15" : ""}`}>
+                <Icon name={item.icon} size={24} strokeWidth={active ? 2.2 : 1.9} />
+              </span>
+            ) : null}
             <span className="max-w-full truncate">{item.short ?? item.label}</span>
           </Link>
         );

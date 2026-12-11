@@ -28,7 +28,7 @@ const VIEWS: { key: View; label: string }[] = [
 ];
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 const inputClass =
-  "h-11 min-w-0 rounded-md border border-line bg-background px-3 text-base outline-none md:h-9 md:text-sm focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
+  "h-12 min-w-0 rounded-2xl md:rounded-md border border-line bg-background px-3 text-base outline-none md:h-9 md:text-sm focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
 const smallButton = "h-8 rounded-md border border-line px-3 text-xs font-medium hover:bg-surface";
 
 export default function ConversationsPage({ searchParams }: PageProps<"/conversations">) {
@@ -125,11 +125,11 @@ async function Inbox({ searchParams }: Pick<PageProps<"/conversations">, "search
               </option>
             ))}
           </select>
-          <button type="submit" className="h-11 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent md:h-9 md:px-3">
+          <button type="submit" className="h-12 rounded-2xl md:rounded-md bg-accent px-4 text-sm font-semibold text-on-accent md:h-9 md:px-3">
             Open
           </button>
         </form>
-        <ul className="mx-4 mt-4 min-h-0 overflow-hidden rounded-lg bg-background [&>li:last-child>a]:border-b-0 md:mx-0 md:mt-0 md:flex-1 md:overflow-y-auto md:rounded-none">
+        <ul className="mx-4 mt-4 min-h-0 overflow-hidden rounded-xl border border-line bg-background [&>li:last-child>a]:border-b-0 md:mx-0 md:mt-0 md:flex-1 md:overflow-y-auto md:rounded-none">
           {threads.length === 0 ? (
             <li className="p-6 text-center text-sm text-muted">
               {search || filter !== "all" ? "Nothing matches." : "No conversations yet. Pick a contact above to start one."}
@@ -140,14 +140,14 @@ async function Inbox({ searchParams }: Pick<PageProps<"/conversations">, "search
               <Link
                 href={link({ c: thread.id })}
                 aria-current={chosen?.id === thread.id ? "true" : undefined}
-                className={`flex gap-3 border-b border-line px-4 py-3 ${chosen?.id === thread.id ? "bg-accent/10" : "hover:bg-surface"}`}
+                className={`flex gap-3 border-b border-line px-4 py-3 ${chosen?.id === thread.id || thread.unreadCount ? "bg-accent/10 md:bg-transparent" : "hover:bg-surface"} ${chosen?.id === thread.id ? "md:bg-accent/10" : ""}`}
               >
-                <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-on-accent md:size-9 md:bg-accent/15 md:text-xs md:text-accent">
+                <span aria-hidden="true" className={`relative flex size-12 shrink-0 items-center justify-center rounded-2xl font-bold md:size-9 ${thread.unreadCount ? "bg-accent text-on-accent md:bg-accent/15 md:text-accent" : "bg-accent/15 text-accent"} md:rounded-full md:text-xs`}>
                   {initials(thread.contactName)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
-                    <span className={`min-w-0 flex-1 truncate md:text-sm ${thread.unreadCount ? "font-semibold" : "font-medium"}`}>
+                    <span className={`min-w-0 flex-1 truncate text-[17px] md:text-sm ${thread.unreadCount ? "font-semibold" : "font-medium"}`}>
                       {thread.starred ? <span aria-label="Starred">★ </span> : null}
                       {thread.contactName === thread.phone ? formatPhone(thread.phone) : thread.contactName}
                     </span>
@@ -351,7 +351,7 @@ function Thread({
           {admin ? (
             <Link
               href="/settings/messaging"
-              className="mt-3 flex h-11 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-on-accent"
+              className="mt-3 flex h-12 w-fit items-center rounded-2xl md:rounded-md bg-accent px-4 text-sm font-semibold text-on-accent"
             >
               Connect texting in Settings
             </Link>

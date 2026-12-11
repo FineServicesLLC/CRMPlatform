@@ -50,10 +50,10 @@ export function ThemeChoice({ current, save }: { current: Theme; save: (theme: T
             <span
               aria-hidden
               className={`mb-3 flex h-16 items-end rounded-md border p-2 ${
-                option.value === "dark" ? "border-[#2a2b30] bg-[#0a0a0a]" : "border-[#e2e3e7] bg-white"
+                option.value === "dark" ? "border-[#262930] bg-[#15171b]" : "border-[#e2e3e7] bg-white"
               }`}
             >
-              <span className={`h-2 w-2/3 rounded-full ${option.value === "dark" ? "bg-[#ededed]" : "bg-[#171717]"}`} />
+              <span className={`h-2 w-2/3 rounded-full ${option.value === "dark" ? "bg-[#f4f4f5]" : "bg-[#171717]"}`} />
             </span>
             <span className="block text-sm font-semibold">{option.label}</span>
             <span className="block text-xs text-muted">{option.detail}</span>

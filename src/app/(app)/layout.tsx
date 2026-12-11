@@ -25,7 +25,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </button>
         </form>
       </aside>
-      <main className="flex min-w-0 flex-1 flex-col bg-surface pb-[calc(6rem+env(safe-area-inset-bottom))] md:overflow-y-auto md:bg-transparent md:pb-0">
+      <main className="flex min-w-0 flex-1 flex-col bg-surface pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:overflow-y-auto md:bg-transparent md:pb-0">
         {children}
       </main>
       <Suspense>
@@ -50,7 +50,7 @@ async function Who() {
       <Link
         href="/more"
         aria-label="Account and more"
-        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-on-accent shadow-sm md:hidden"
+        className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-base font-bold text-on-accent md:hidden"
       >
         {initials(user.name)}
       </Link>

@@ -20,6 +20,18 @@ export type Dashboard = {
   tasks: { overdue: number; today: number; open: number };
   upcoming: Appointment[];
   recentLeads: { id: string; name: string; source: string | null; dateAdded: Date }[];
+  /** The oldest few open opportunities still in the first stage: the people to call back first. */
+  waiting: WaitingLead[];
+};
+
+export type WaitingLead = {
+  id: string;
+  name: string;
+  value: number;
+  contactId: string;
+  contactName: string;
+  phone: string | null;
+  since: Date;
 };
 
 const DAY = 86400000;
@@ -73,7 +85,19 @@ export async function getDashboard(db: Db, actor: Actor, timeZone: string, now: 
         order by date_added desc limit 6`,
       location,
     );
-    return { leads, pipeline, stages, outcomes, tasks, recent };
+    const firstStage = stages.rows[0]?.id ?? null;
+    const waiting = firstStage
+      ? await client.query(
+          `select o.id, o.name, o.monetary_value::float8 as value, o.contact_id,
+                  coalesce(c.name, c.phone, 'No name') as contact_name, c.phone, o.created_at
+             from opportunities o join contacts c on c.id = o.contact_id
+            where o.location_id = $1 and o.pipeline_stage_id = $2 and o.status = 'open'
+              and o.deleted_at is null and c.deleted_at is null
+            order by o.created_at limit 3`,
+          [...location, firstStage],
+        )
+      : { rows: [] };
+    return { leads, pipeline, stages, outcomes, tasks, recent, waiting };
   });
 
   const stages = numbers.stages.rows as StageTotal[];
@@ -99,6 +123,15 @@ export async function getDashboard(db: Db, actor: Actor, timeZone: string, now: 
       name: row.name,
       source: row.source,
       dateAdded: row.date_added,
+    })),
+    waiting: numbers.waiting.rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      value: row.value,
+      contactId: row.contact_id,
+      contactName: row.contact_name,
+      phone: row.phone,
+      since: row.created_at,
     })),
   };
 }

@@ -15,6 +15,7 @@
   --rail: #16191d;
   --rail-text: #c9ccd2;
   --danger: #b42318;
+  --warn: #92400e;
 }
 
 @theme inline {
@@ -28,29 +29,33 @@
   --color-rail: var(--rail);
   --color-rail-text: var(--rail-text);
   --color-danger: var(--danger);
+  --color-warn: var(--warn);
 }
 
-/* Rounder corners everywhere, closer to current iOS: cards 16, controls 10. */
+/* Rounder corners everywhere, closer to current iOS: cards 20, controls 10. */
 @theme {
   --radius-md: 0.625rem;
-  --radius-lg: 1rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 1.5rem;
 }
 
 /* Light is the look everyone starts with. Dark is each person's own choice
    in Settings, not the device's. */
 :root[data-theme="dark"] {
+  /* Midnight: near-black page, raised charcoal cards, a mint accent. */
   color-scheme: dark;
-  --background: #1c1c1e;
-  --foreground: #f2f2f7;
-  --surface: #000000;
-  --line: #38383a;
-  --muted: #a1a1a8;
-  --accent: #14a394;
-  /* Dark text on the bright dark-mode teal: white on it is only 3.1:1. */
-  --on-accent: #03201c;
-  --rail: #0e1013;
+  --background: #15171b;
+  --foreground: #f4f4f5;
+  --surface: #08090b;
+  --line: #262930;
+  --muted: #a1a1aa;
+  --accent: #5eead4;
+  /* Dark text on the bright mint: white on it would be unreadable. */
+  --on-accent: #042f2e;
+  --rail: #0b0d10;
   --rail-text: #c9ccd2;
-  --danger: #f97066;
+  --danger: #f87171;
+  --warn: #fcd34d;
 }
 
 body {
@@ -69,7 +74,7 @@ body {
   main > header:first-child h1 {
     font-size: 2.125rem;
     line-height: 2.5rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-weight: 800;
+    letter-spacing: -0.025em;
   }
 }

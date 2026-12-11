@@ -25,7 +25,7 @@ export default function OpportunitiesPage({ searchParams }: PageProps<"/opportun
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 const inputClass =
-  "h-11 rounded-md border border-line bg-background px-3 text-base outline-none md:h-9 md:text-sm focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
+  "h-12 rounded-2xl md:rounded-md border border-line bg-background px-3 text-base outline-none md:h-9 md:text-sm focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
 
 async function BoardView({ searchParams }: Pick<PageProps<"/opportunities">, "searchParams">) {
   const user = await requireUser();
@@ -64,10 +64,10 @@ async function BoardView({ searchParams }: Pick<PageProps<"/opportunities">, "se
           {board.count} {board.count === 1 ? "opportunity" : "opportunities"}
         </span>
         <input type="search" name="q" defaultValue={search} placeholder="Search opportunities" aria-label="Search opportunities" className={`${inputClass} min-w-48 flex-1 md:ml-auto md:w-56 md:min-w-0 md:flex-none`} />
-        <button type="submit" className="h-11 rounded-md border border-line bg-background px-3 text-sm font-medium md:h-9">
+        <button type="submit" className="h-12 rounded-2xl md:rounded-md border border-line bg-background px-3 text-sm font-medium md:h-9">
           Show
         </button>
-        <Link href={`/opportunities/new?pipeline=${chosen.id}`} className="flex h-11 w-full items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-sm font-semibold text-on-accent md:h-9 md:w-auto">
+        <Link href={`/opportunities/new?pipeline=${chosen.id}`} className="flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl border border-accent/40 bg-accent/10 px-3 text-sm font-bold text-accent md:h-9 md:w-auto md:rounded-md md:border-0 md:bg-accent md:font-semibold md:text-on-accent">
           <Icon name="plus" size={18} strokeWidth={2.4} className="md:hidden" />
           Add opportunity
         </Link>
