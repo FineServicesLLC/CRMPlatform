@@ -2,13 +2,16 @@ import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { createHmac } from "node:crypto";
 import { Pool } from "pg";
+import { socialProviders } from "./social-sign-in";
 
 /**
  * Sign-in, built on the Better Auth library. Its tables live in the auth
  * schema (see db/migrations/*_login.sql).
  *
  * Public sign-up is off: the first account is created once on the setup
- * screen, and after that only an admin can add people.
+ * screen, and after that only an admin can add people. Google and Apple
+ * sign-in follow the same rule: they only ever sign in someone who already has
+ * an account with that email (see social-sign-in.ts).
  */
 /**
  * The value that signs session cookies. Set BETTER_AUTH_SECRET to choose it.
@@ -41,7 +44,16 @@ function build() {
       expiresIn: SESSION_DAYS * 24 * 60 * 60,
       updateAge: 24 * 60 * 60,
     },
-    account: { modelName: "accounts" },
+    account: {
+      modelName: "accounts",
+      accountLinking: {
+        enabled: true,
+        // People added by an admin never confirm their email, so their
+        // account is not "verified" here. Linking still requires Google or
+        // Apple to say they verified the address (no trustedProviders).
+        requireLocalEmailVerified: false,
+      },
+    },
     verification: { modelName: "verifications" },
     advanced: { database: { generateId: "uuid" } },
     emailAndPassword: {
@@ -49,6 +61,12 @@ function build() {
       disableSignUp: true,
       minPasswordLength: MIN_PASSWORD_LENGTH,
     },
+    socialProviders: socialProviders(),
+    // Apple returns to the site with a form POST from its own address.
+    trustedOrigins: ["https://appleid.apple.com"],
+    // A failed Google or Apple sign-in lands back on the sign-in screen,
+    // which explains the ?error= code.
+    onAPIError: { errorURL: "/sign-in" },
     // Throttles repeated sign-in attempts from one address, in every
     // environment, counted in the database so it holds across app copies.
     rateLimit: { enabled: true, storage: "database" },
