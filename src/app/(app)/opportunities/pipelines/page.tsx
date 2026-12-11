@@ -6,6 +6,7 @@ import { listPipelines } from "@/lib/opportunities";
 import { requireUser } from "@/lib/session";
 import { SectionHeader } from "../section-header";
 import { NewPipelineForm } from "./new-pipeline-form";
+import { PipelineEditor } from "./pipeline-editor";
 
 export const metadata: Metadata = { title: "Pipelines" };
 
@@ -25,33 +26,43 @@ export default function PipelinesPage() {
 async function Pipelines() {
   const user = await requireUser();
   const pipelines = await listPipelines(db(), { userId: user.userId, locationId: user.locationId });
+  const isAdmin = user.role === "admin";
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <section className="rounded-lg border border-line bg-background">
+      <div className="flex min-w-0 flex-col gap-4">
+        {isAdmin ? (
+          <p className="text-sm text-muted">
+            Set these up to match how your business works. Rename anything, put stages in your own order, add or remove them.
+          </p>
+        ) : null}
         {pipelines.length === 0 ? (
-          <p className="p-10 text-center text-sm text-muted">No pipelines yet.</p>
+          <p className="rounded-lg border border-line bg-background p-10 text-center text-sm text-muted">No pipelines yet.</p>
         ) : (
-          <ul>
-            {pipelines.map((pipeline) => (
-              <li key={pipeline.id} className="border-b border-line p-4 last:border-b-0">
-                <Link href={`/opportunities?pipeline=${pipeline.id}`} className="text-sm font-semibold">
-                  {pipeline.name}
-                </Link>
-                <ol className="mt-2 flex flex-wrap gap-1.5 text-xs">
-                  {pipeline.stages.map((stage) => (
-                    <li key={stage.id} className="rounded-full bg-surface px-2.5 py-0.5">
-                      {stage.name}
-                    </li>
-                  ))}
-                </ol>
-              </li>
-            ))}
-          </ul>
+          pipelines.map((pipeline) => (
+            <section key={pipeline.id} className="rounded-lg border border-line bg-background p-4">
+              {isAdmin ? (
+                <PipelineEditor pipeline={pipeline} />
+              ) : (
+                <>
+                  <Link href={`/opportunities?pipeline=${pipeline.id}`} className="text-sm font-semibold">
+                    {pipeline.name}
+                  </Link>
+                  <ol className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                    {pipeline.stages.map((stage) => (
+                      <li key={stage.id} className="rounded-full bg-surface px-2.5 py-0.5">
+                        {stage.name}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+            </section>
+          ))
         )}
-      </section>
+      </div>
       <section className="rounded-lg border border-line bg-background p-5">
         <h2 className="mb-4 text-base font-semibold">Create pipeline</h2>
-        {user.role === "admin" ? <NewPipelineForm /> : <p className="text-sm text-muted">Only an admin can create pipelines.</p>}
+        {isAdmin ? <NewPipelineForm /> : <p className="text-sm text-muted">Only an admin can create or change pipelines.</p>}
       </section>
     </div>
   );

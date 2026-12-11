@@ -173,3 +173,91 @@ describe("opportunities", () => {
     expect((await opps.getBoard(db, owner, pipeline))!.count).toBe(0);
   });
 });
+
+describe("changing pipelines and stages", () => {
+  let board: string;
+  let names: () => Promise<string[]>;
+
+  beforeAll(async () => {
+    board = await opps.createPipeline(db, owner, "Work", ["Lead", "Visit", "Quote", "Won"]);
+    names = async () => (await opps.listPipelines(db, owner)).find((p) => p.id === board)!.stages.map((s) => s.name);
+  });
+
+  const stageId = async (name: string) =>
+    (await opps.listPipelines(db, owner)).find((p) => p.id === board)!.stages.find((s) => s.name === name)!.id;
+
+  it("renames a pipeline and its stages", async () => {
+    await opps.renamePipeline(db, owner, board, "  Roofing jobs ");
+    await opps.renameStage(db, owner, await stageId("Visit"), "Site visit");
+    const found = (await opps.listPipelines(db, owner)).find((p) => p.id === board)!;
+    expect(found.name).toBe("Roofing jobs");
+    expect(await names()).toEqual(["Lead", "Site visit", "Quote", "Won"]);
+    await expect(opps.renameStage(db, owner, await stageId("Lead"), "quote")).rejects.toThrow(/already has a stage/);
+    await expect(opps.renamePipeline(db, owner, board, " ")).rejects.toThrow(/name/);
+  });
+
+  it("adds stages at the end and reorders them", async () => {
+    await opps.addStage(db, owner, board, "Paid");
+    expect(await names()).toEqual(["Lead", "Site visit", "Quote", "Won", "Paid"]);
+    await opps.moveStage(db, owner, await stageId("Paid"), -1);
+    expect(await names()).toEqual(["Lead", "Site visit", "Quote", "Paid", "Won"]);
+    await opps.moveStage(db, owner, await stageId("Lead"), 1);
+    expect(await names()).toEqual(["Site visit", "Lead", "Quote", "Paid", "Won"]);
+    // Past either end nothing moves.
+    await opps.moveStage(db, owner, await stageId("Site visit"), -1);
+    await opps.moveStage(db, owner, await stageId("Won"), 1);
+    const stages = (await opps.listPipelines(db, owner)).find((p) => p.id === board)!.stages;
+    expect(stages.map((s) => [s.name, s.position])).toEqual([
+      ["Site visit", 0],
+      ["Lead", 1],
+      ["Quote", 2],
+      ["Paid", 3],
+      ["Won", 4],
+    ]);
+  });
+
+  it("deletes an empty stage but not one with opportunities on the board", async () => {
+    const grace = await createContact(db, owner, { firstName: "Grace", lastName: "Hopper" });
+    const quote = await stageId("Quote");
+    const opp = await opps.createOpportunity(db, owner, { name: "Grace roof", contactId: grace, pipelineId: board, stageId: quote });
+    await expect(opps.deleteStage(db, owner, quote)).rejects.toThrow(/still has 1 opportunity/);
+    await expect(opps.deletePipeline(db, owner, board)).rejects.toThrow(/still has 1 opportunity/);
+
+    await opps.deleteStage(db, owner, await stageId("Paid"));
+    expect(await names()).toEqual(["Site visit", "Lead", "Quote", "Won"]);
+    const positions = (await opps.listPipelines(db, owner)).find((p) => p.id === board)!.stages.map((s) => s.position);
+    expect(positions).toEqual([0, 1, 2, 3]);
+
+    // Once the opportunity is deleted from the board, the stage can go.
+    await opps.deleteOpportunity(db, owner, opp);
+    await opps.deleteStage(db, owner, quote);
+    expect(await names()).toEqual(["Site visit", "Lead", "Won"]);
+  });
+
+  it("keeps at least one stage, and deletes an empty pipeline", async () => {
+    await opps.deleteStage(db, owner, await stageId("Site visit"));
+    await opps.deleteStage(db, owner, await stageId("Lead"));
+    await expect(opps.deleteStage(db, owner, await stageId("Won"))).rejects.toThrow(/at least one stage/);
+    await opps.deletePipeline(db, owner, board);
+    expect((await opps.listPipelines(db, owner)).map((p) => p.id)).not.toContain(board);
+  });
+
+  it("refuses team members and other businesses", async () => {
+    const other = await opps.createPipeline(db, owner, "Other", ["A", "B"]);
+    const stage = (await opps.listPipelines(db, owner)).find((p) => p.id === other)!.stages[0].id;
+    for (const actor of [rep, intruder]) {
+      await expect(opps.renamePipeline(db, actor, other, "Mine")).rejects.toThrow(/Only an admin/);
+      await expect(opps.deletePipeline(db, actor, other)).rejects.toThrow(/Only an admin/);
+      await expect(opps.addStage(db, actor, other, "C")).rejects.toThrow(/Only an admin/);
+      await expect(opps.renameStage(db, actor, stage, "Z")).rejects.toThrow(/Only an admin/);
+      await expect(opps.moveStage(db, actor, stage, 1)).rejects.toThrow(/Only an admin/);
+      await expect(opps.deleteStage(db, actor, stage)).rejects.toThrow(/Only an admin/);
+    }
+    // An admin of another business cannot reach this one's pipeline either.
+    await expect(opps.renamePipeline(db, outsider, other, "Mine")).rejects.toThrow(/not found/);
+    await expect(opps.deleteStage(db, outsider, stage)).rejects.toThrow(/not found/);
+    const after = (await opps.listPipelines(db, owner)).find((p) => p.id === other)!;
+    expect(after.name).toBe("Other");
+    expect(after.stages.map((s) => s.name)).toEqual(["A", "B"]);
+  });
+});

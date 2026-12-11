@@ -171,6 +171,32 @@ export async function createField(db: Db, actor: Actor, input: FieldInput): Prom
   });
 }
 
+/**
+ * Changes the name people see. The field's key stays the same, so message
+ * templates and imports that use it keep working. Admins only.
+ */
+export async function renameField(db: Db, actor: Actor, fieldId: string, rawName: string): Promise<void> {
+  const name = rawName.trim();
+  if (!name) throw new FieldError("Give the field a name.");
+  if (name.length > 100) throw new FieldError("Keep the field name under 100 characters.");
+  if (!isId(fieldId)) throw new FieldError("That field was not found.");
+  await db.withUser(actor.userId, async (client) => {
+    const admin = await client.query("select public.is_location_admin($1) as ok", [actor.locationId]);
+    if (!admin.rows[0].ok) throw new FieldError("Only an admin can change custom fields.");
+    const field = await client.query("select object_key from custom_fields where id = $1 and location_id = $2 and not is_folder", [
+      fieldId,
+      actor.locationId,
+    ]);
+    if (!field.rowCount) throw new FieldError("That field was not found.");
+    const taken = await client.query(
+      "select 1 from custom_fields where location_id = $1 and object_key = $2 and not is_folder and lower(name) = lower($3) and id <> $4",
+      [actor.locationId, field.rows[0].object_key, name, fieldId],
+    );
+    if (taken.rowCount) throw new FieldError("A field with this name already exists.");
+    await client.query("update custom_fields set name = $1 where id = $2", [name, fieldId]);
+  });
+}
+
 /** Deletes a field and every value saved in it. Admins only. */
 export async function deleteField(db: Db, actor: Actor, fieldId: string): Promise<void> {
   if (!isId(fieldId)) return;

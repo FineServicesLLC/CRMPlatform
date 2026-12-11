@@ -60,6 +60,14 @@ describe("first Google or Apple sign-in", () => {
 
     const contacts = await db.admin.query("select count(*)::int as n from contacts where location_id = $1", [rows[0].location_id]);
     expect(contacts.rows[0].n).toBe(0);
+    // A plain starter pipeline, nothing borrowed from anyone else's business.
+    const pipelines = await db.admin.query(
+      `select p.name, array_agg(s.name order by s.position) as stages
+         from pipelines p join pipeline_stages s on s.pipeline_id = p.id
+        where p.location_id = $1 group by p.id`,
+      [rows[0].location_id],
+    );
+    expect(pipelines.rows).toEqual([{ name: "Sales", stages: ["New lead", "Contacted", "Quote sent", "Scheduled", "Done"] }]);
     expect(await memberships(owner.userId)).toHaveLength(1);
   });
 

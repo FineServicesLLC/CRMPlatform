@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/session";
 import { SettingsHeader } from "../settings-header";
 import { deleteFieldAction } from "./actions";
 import { NewFieldForm } from "./new-field-form";
+import { RenameField } from "./rename-field";
 
 export const metadata: Metadata = { title: "Custom fields" };
 
@@ -56,6 +57,8 @@ async function Fields() {
                     <td className="whitespace-nowrap px-4 py-2.5">{FIELD_TYPES[field.type]}</td>
                     <td className="px-4 py-2.5 text-right">
                       {isAdmin ? (
+                        <span className="inline-flex items-center gap-4">
+                        <RenameField id={field.id} name={field.name} />
                         <details className="relative inline-block text-left">
                           <summary className="cursor-pointer list-none text-xs text-muted hover:text-danger">Delete</summary>
                           <form action={deleteFieldAction} className="absolute right-0 z-10 mt-1 w-60 rounded-md border border-line bg-background p-3 shadow-md">
@@ -66,6 +69,7 @@ async function Fields() {
                             </button>
                           </form>
                         </details>
+                        </span>
                       ) : null}
                     </td>
                   </tr>
@@ -80,7 +84,7 @@ async function Fields() {
         {isAdmin ? (
           <NewFieldForm types={Object.entries(FIELD_TYPES)} objects={Object.entries(OBJECT_LABELS)} />
         ) : (
-          <p className="text-sm text-muted">Only an admin can add or delete custom fields.</p>
+          <p className="text-sm text-muted">Only an admin can add, rename or delete custom fields.</p>
         )}
       </section>
     </div>
