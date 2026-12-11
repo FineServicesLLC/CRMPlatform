@@ -4,7 +4,9 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { needsSetup } from "@/lib/accounts";
 import { currentUser } from "@/lib/session";
+import { socialSignInOptions } from "@/lib/social-sign-in";
 import { SignInForm } from "./sign-in-form";
+import { SocialSignIn } from "./social-sign-in";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -23,5 +25,10 @@ async function Gate() {
   await connection();
   if (await needsSetup()) redirect("/setup");
   if (await currentUser()) redirect("/dashboard");
-  return <SignInForm />;
+  return (
+    <div className="flex flex-col gap-5">
+      <SocialSignIn options={socialSignInOptions()} />
+      <SignInForm />
+    </div>
+  );
 }
