@@ -47,7 +47,7 @@ async function Facebook({ searchParams }: Pick<PageProps<"/settings/facebook">, 
   );
   const base = siteBase();
   const connectButton = "flex h-10 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-on-accent";
-  const waiting = leads.some((lead) => lead.status !== "imported");
+  const waiting = leads.some((lead) => lead.status !== "imported" || lead.answersProblem);
 
   return (
     <div className="grid max-w-5xl items-start gap-4 xl:grid-cols-2">
@@ -175,6 +175,9 @@ async function Facebook({ searchParams }: Pick<PageProps<"/settings/facebook">, 
                       <span className="font-medium">{STATUS[lead.status]}</span>
                     )}
                     {lead.status === "failed" && lead.error ? <span className="block text-xs text-danger">{lead.error}</span> : null}
+                    {lead.answersProblem ? (
+                      <span className="block text-xs text-muted">Choice answers not read from Facebook: {lead.answersProblem}</span>
+                    ) : null}
                   </span>
                   <span className="text-xs text-muted">{formatDateTime(lead.receivedAt, user.timezone)}</span>
                 </li>
