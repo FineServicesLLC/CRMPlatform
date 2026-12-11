@@ -39,9 +39,10 @@ describe("which buttons show", () => {
 });
 
 describe("Apple key and client secret", () => {
-  it("accepts the key pasted whole, with \\n escapes, or as only its middle", () => {
+  it("accepts the key pasted whole, squashed onto one line, with \\n escapes, or as only its middle", () => {
     const middle = applePem.split("\n").filter((l) => l && !l.startsWith("-----")).join("");
-    for (const pasted of [applePem, applePem.replace(/\n/g, "\\n"), middle]) {
+    const squashed = [applePem.replace(/\n/g, " "), applePem.replace(/\n/g, "")];
+    for (const pasted of [applePem, applePem.replace(/\n/g, "\\n"), middle, ...squashed]) {
       expect(normalizePrivateKey(pasted)).toBe(applePem);
     }
   });
