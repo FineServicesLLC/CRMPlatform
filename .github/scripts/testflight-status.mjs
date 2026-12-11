@@ -3,7 +3,10 @@
 import { createPrivateKey, sign } from "node:crypto";
 
 const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, BUNDLE_ID } = process.env;
-const pem = ASC_KEY_P8.replace(/\r/g, "").trim();
+// Rebuild the PEM from its base64 body, whatever shape the secret was pasted in
+// (one line, escaped \n, extra spaces), the same way src/lib/social-sign-in.ts does.
+const body64 = ASC_KEY_P8.replace(/\\n/g, "\n").replace(/-----(BEGIN|END)[^-]*-----/g, "").replace(/\s+/g, "");
+const pem = `-----BEGIN PRIVATE KEY-----\n${body64.match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----\n`;
 const b64 = (v) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString("base64url");
 const now = Math.floor(Date.now() / 1000);
 const head = b64({ alg: "ES256", kid: ASC_KEY_ID, typ: "JWT" });
