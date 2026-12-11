@@ -137,7 +137,7 @@ export async function createDemoAccount(
 /**
  * Gives one person their own practice business (Demo Flooring Co, with
  * made-up customers and jobs) and makes them its admin. Used for demo
- * sign-ins and for anyone who first arrives through Google or Apple.
+ * sign-ins.
  */
 export async function seedPracticeBusiness(client: PoolClient, userId: string, email: string): Promise<string> {
     const location = await client.query(
@@ -196,12 +196,22 @@ export async function seedPracticeBusiness(client: PoolClient, userId: string, e
 
 /**
  * Runs after Google or Apple creates a brand-new sign-in: that person gets
- * their own practice business, never access to anyone else's.
+ * their own empty business, set up the same way as the owner's, and is its
+ * admin. They never get access to anyone else's.
  */
-export async function givePracticeBusiness(user: { id: string; email: string }): Promise<void> {
+export async function giveOwnBusiness(user: { id: string; name?: string | null; email: string }): Promise<void> {
+  const email = user.email.toLowerCase();
+  const name = user.name?.trim();
   await db().asSystem(async (client) => {
     const member = await client.query("select 1 from public.location_users where user_id = $1", [user.id]);
     if (member.rowCount) return;
-    await seedPracticeBusiness(client, user.id, user.email.toLowerCase());
+    const location = await client.query(
+      "insert into public.locations (name, email, timezone) values ($1, $2, 'America/Chicago') returning id",
+      [name ? `${name}'s business` : "My business", email],
+    );
+    await client.query(
+      "insert into public.location_users (location_id, user_id, role) values ($1, $2, 'admin')",
+      [location.rows[0].id, user.id],
+    );
   });
 }

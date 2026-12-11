@@ -40,7 +40,7 @@ const memberships = async (userId: string) =>
   ).rows;
 
 describe("first Google or Apple sign-in", () => {
-  it("gives a new person their own practice business, not the owner's", async () => {
+  it("gives a new person their own empty business, not the owner's", async () => {
     // The same call Better Auth makes when Google or Apple returns an unknown email.
     const context = await authModule.auth().$context;
     const { user } = await context.internalAdapter.createOAuthUser(
@@ -55,16 +55,16 @@ describe("first Google or Apple sign-in", () => {
     }
     expect(rows).toHaveLength(1);
     expect(rows[0].role).toBe("admin");
-    expect(rows[0].name).toBe("Demo Flooring Co");
+    expect(rows[0].name).toBe("Orion Tester's business");
     expect(rows[0].location_id).not.toBe(owner.locationId);
 
     const contacts = await db.admin.query("select count(*)::int as n from contacts where location_id = $1", [rows[0].location_id]);
-    expect(contacts.rows[0].n).toBeGreaterThan(0);
+    expect(contacts.rows[0].n).toBe(0);
     expect(await memberships(owner.userId)).toHaveLength(1);
   });
 
   it("does nothing for someone who already belongs to a business", async () => {
-    await accounts.givePracticeBusiness({ id: owner.userId, email: "pat@example.test" });
+    await accounts.giveOwnBusiness({ id: owner.userId, email: "pat@example.test" });
     const rows = await memberships(owner.userId);
     expect(rows).toHaveLength(1);
     expect(rows[0].location_id).toBe(owner.locationId);

@@ -179,7 +179,7 @@ describe("signing in with Google or Apple", () => {
     expect((await signIn("google", token)).user.email).toBe("pat@example.test");
   });
 
-  it("gives a stranger their own practice business, never the owner's", async () => {
+  it("gives a stranger their own empty business, never the owner's", async () => {
     const before = await peopleCount();
     const google = await signIn("google", await googleToken({ email: "stranger@example.test", sub: "g-2" }));
     const apple = await signIn("apple", await appleToken({ email: "other-stranger@example.test", sub: "a-2" }));
@@ -190,7 +190,9 @@ describe("signing in with Google or Apple", () => {
         "select l.name, lu.role from location_users lu join locations l on l.id = lu.location_id where lu.user_id = $1",
         [result.user.id],
       );
-      expect(rows.rows).toEqual([{ name: "Demo Flooring Co", role: "admin" }]);
+      expect(rows.rows).toHaveLength(1);
+      expect(rows.rows[0].role).toBe("admin");
+      expect(rows.rows[0].name).not.toBe("Example Floors");
     }
   });
 

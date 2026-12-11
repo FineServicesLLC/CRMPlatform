@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { createHmac } from "node:crypto";
 import { Pool } from "pg";
-import { givePracticeBusiness } from "./accounts";
+import { giveOwnBusiness } from "./accounts";
 import { socialProviders } from "./social-sign-in";
 
 /**
@@ -11,7 +11,7 @@ import { socialProviders } from "./social-sign-in";
  *
  * Public sign-up is off: the first account is created once on the setup
  * screen, and after that only an admin can add people by email. Google and
- * Apple sign-in are open to anyone: a new person gets their own practice
+ * Apple sign-in are open to anyone: a new person gets their own empty
  * business, never access to an existing one (see social-sign-in.ts).
  */
 /**
@@ -66,7 +66,7 @@ function build() {
     // Only Google and Apple create sign-ins through Better Auth (email sign-up
     // is off, and admins add people directly), so every new user here came
     // from one of them and gets a business of their own.
-    databaseHooks: { user: { create: { after: (user) => givePracticeBusiness(user) } } },
+    databaseHooks: { user: { create: { after: (user) => giveOwnBusiness(user) } } },
     // Apple returns to the site with a form POST from its own address.
     trustedOrigins: ["https://appleid.apple.com"],
     // A failed Google or Apple sign-in lands back on the sign-in screen,

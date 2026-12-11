@@ -6,8 +6,8 @@ import { createPrivateKey, sign } from "node:crypto";
  * Each provider turns on only when all of its settings are present, so the
  * site keeps working (with email and password alone) before they are entered.
  * Someone whose Google or Apple email matches an existing sign-in is signed in
- * as that person. Anyone else gets a new sign-in with their own practice
- * business (see givePracticeBusiness in accounts.ts), never anyone else's.
+ * as that person. Anyone else gets a new sign-in with their own empty
+ * business (see giveOwnBusiness in accounts.ts), never anyone else's.
  *
  * Google
  * - GOOGLE_SIGNIN_CLIENT_ID, GOOGLE_SIGNIN_CLIENT_SECRET: the "Web application" OAuth client.
