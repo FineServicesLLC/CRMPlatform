@@ -125,7 +125,13 @@ async function signInInApp(provider: Provider, googleIosClientId: string | undef
   return null;
 }
 
-export function SocialSignIn({ options }: { options: SocialSignInOptions }) {
+export function SocialSignIn({
+  options,
+  dividerLabel = "or use your email",
+}: {
+  options: SocialSignInOptions;
+  dividerLabel?: string;
+}) {
   const mode = useSyncExternalStore(noSubscription, currentMode, () => "web" as Mode);
   const returnedError = socialErrorMessage(useSearchParams().get("error"));
   const [error, setError] = useState<string | null>(null);
@@ -177,7 +183,7 @@ export function SocialSignIn({ options }: { options: SocialSignInOptions }) {
       ) : null}
       <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
         <span className="h-px flex-1 bg-line" />
-        or use your email
+        {dividerLabel}
         <span className="h-px flex-1 bg-line" />
       </div>
     </div>

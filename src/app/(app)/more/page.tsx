@@ -18,7 +18,8 @@ const LINKS = [
   { href: "/reporting", label: "Reporting", detail: "Leads, sources and results" },
   { href: "/sites", label: "Sites", detail: "Lead forms you can share by link" },
   { href: "/launchpad", label: "Launchpad", detail: "What is set up and what is left" },
-  { href: "/settings/appearance", label: "Settings", detail: "Light or dark, custom fields, Facebook, import and export" },
+  { href: "/settings/team", label: "Team", detail: "Add team members and choose what they can do" },
+  { href: "/settings/appearance", label: "Settings", detail: "Team, light or dark, custom fields, Facebook, import and export" },
 ];
 
 export default function MorePage() {
