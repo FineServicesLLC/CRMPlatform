@@ -138,11 +138,21 @@ if (inviteEmail) {
   }
 
   const found = await api(`/betaTesters?filter[email]=${encodeURIComponent(inviteEmail)}`);
-  if (found.data[0]) {
-    await api(`/betaGroups/${outside.id}/relationships/betaTesters`, {
-      method: "POST",
-      body: JSON.stringify({ data: [{ type: "betaTesters", id: found.data[0].id }] }),
-    });
+  const tester = found.data[0];
+  if (tester) {
+    const theirs = await api(`/betaTesters/${tester.id}/betaGroups`);
+    log(`- Tester already known to Apple (invite state: ${tester.attributes.state ?? "?"}, groups: ${theirs.data.map((g) => g.attributes.name).join(", ") || "none"}).`);
+    if (!theirs.data.some((g) => g.id === outside.id)) {
+      try {
+        await api(`/betaGroups/${outside.id}/relationships/betaTesters`, {
+          method: "POST",
+          body: JSON.stringify({ data: [{ type: "betaTesters", id: tester.id }] }),
+        });
+      } catch (error) {
+        log(`- Could not add them to the group: ${String(error.message).replaceAll(inviteEmail, "<tester>").slice(0, 1500)}`);
+        throw error;
+      }
+    }
   } else {
     await api("/betaTesters", {
       method: "POST",
