@@ -40,6 +40,7 @@ describe("migrations", () => {
       "20261211010000_midnight_default.sql",
       "20261211020000_team_invites.sql",
       "20261211030000_starter_pipeline.sql",
+      "20261212000000_site_pages.sql",
     ]);
   });
 

@@ -251,6 +251,14 @@ export async function getPublicForm(db: Db, slug: string): Promise<PublicForm | 
   });
 }
 
+/** Ad tracking a link can carry, kept with the answer under a plain label. */
+const TRACKING: Record<string, string> = {
+  utm_source: "Ad source",
+  utm_medium: "Ad medium",
+  utm_campaign: "Ad campaign",
+  utm_content: "Ad",
+};
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** At most this many answers from one sender to one form in ten minutes. */
 const SENDER_LIMIT = 5;
@@ -315,6 +323,19 @@ export async function submitForm(
     }
     if (values.textOk === "on") answers["OK to text"] = "Yes";
 
+    // Sent from a landing page: say which one, and which ad, if the link said.
+    let pageName: string | null = null;
+    const via = clip(values.via, 40);
+    if (/^[a-z0-9]{8,40}$/.test(via)) {
+      const page = await client.query("select name from site_pages where slug = $1 and location_id = $2", [via, location]);
+      pageName = page.rows[0]?.name ?? null;
+      if (pageName) answers["Landing page"] = pageName;
+    }
+    for (const [key, label] of Object.entries(TRACKING)) {
+      const value = clip(values[key], 150);
+      if (value) answers[label] = value;
+    }
+
     // One at a time per form, so the limits and the "same person?" check hold.
     await client.query("select pg_advisory_xact_lock(hashtext('forms'), hashtext($1))", [form.id]);
     const recent = await client.query(
@@ -335,7 +356,7 @@ export async function submitForm(
       [location, email, phone],
     );
     let contactId = match.rows[0]?.id as string | undefined;
-    const source = `Form: ${form.name}`;
+    const source = pageName ? `Page: ${pageName}` : `Form: ${form.name}`;
     if (contactId) {
       // Fill gaps only: what the business already has wins over the form.
       await client.query(
