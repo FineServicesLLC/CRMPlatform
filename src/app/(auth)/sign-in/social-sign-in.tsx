@@ -15,6 +15,8 @@ type NativeBridge = {
   isNativePlatform?: () => boolean;
   isPluginAvailable?: (name: string) => boolean;
   registerPlugin?: <T>(name: string) => T;
+  Plugins?: Record<string, unknown>;
+  nativePromise?: (plugin: string, method: string, options?: unknown) => Promise<unknown>;
 };
 
 type SocialLoginPlugin = {
@@ -25,6 +27,25 @@ type SocialLoginPlugin = {
 };
 
 const bridge = () => (globalThis as { Capacitor?: NativeBridge }).Capacitor;
+
+/**
+ * The app's sign-in sheet plugin. The app loads this site from the web, so the
+ * page gets only the bare native bridge: `registerPlugin` comes from the
+ * @capacitor/core library, which this site does not bundle. Fall back to the
+ * bridge's own plugin object, then to calling the plugin directly.
+ */
+export function socialLoginPlugin(cap: NativeBridge | undefined = bridge()): SocialLoginPlugin | undefined {
+  if (!cap) return undefined;
+  if (cap.registerPlugin) return cap.registerPlugin<SocialLoginPlugin>("SocialLogin");
+  const ready = cap.Plugins?.SocialLogin as Partial<SocialLoginPlugin> | undefined;
+  if (typeof ready?.login === "function" && typeof ready.initialize === "function") return ready as SocialLoginPlugin;
+  const call = cap.nativePromise;
+  if (!call) return undefined;
+  return {
+    initialize: (options) => call("SocialLogin", "initialize", options) as Promise<void>,
+    login: (options) => call("SocialLogin", "login", options) as ReturnType<SocialLoginPlugin["login"]>,
+  };
+}
 
 /**
  * Where the buttons run.
@@ -90,7 +111,7 @@ async function signInOnWeb(provider: Provider): Promise<string | null> {
 }
 
 async function signInInApp(provider: Provider, googleIosClientId: string | undefined): Promise<string | null> {
-  const plugin = bridge()?.registerPlugin?.<SocialLoginPlugin>("SocialLogin");
+  const plugin = socialLoginPlugin();
   if (!plugin) return "Update the Pipeline HQ app to sign in this way.";
 
   const nonce = randomNonce();
