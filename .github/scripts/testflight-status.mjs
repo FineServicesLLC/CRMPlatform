@@ -153,6 +153,20 @@ if (inviteEmail) {
         throw error;
       }
     }
+    // Send the TestFlight email again, so they have the link in hand.
+    await api("/betaTesterInvitations", {
+      method: "POST",
+      body: JSON.stringify({
+        data: {
+          type: "betaTesterInvitations",
+          relationships: {
+            app: { data: { type: "apps", id: app.id } },
+            betaTester: { data: { type: "betaTesters", id: tester.id } },
+          },
+        },
+      }),
+    });
+    log("- Apple re-sent the TestFlight invite email.");
   } else {
     await api("/betaTesters", {
       method: "POST",
