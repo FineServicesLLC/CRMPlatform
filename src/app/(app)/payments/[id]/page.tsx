@@ -144,7 +144,7 @@ async function Shown({ params }: Pick<PageProps<"/payments/[id]">, "params">) {
                   <input type="hidden" name="id" value={invoice.id} />
                   <label className={labelClass}>
                     What it is
-                    <input name="description" placeholder="Epoxy flake floor, 440 sq ft" autoComplete="off" className={inputClass} />
+                    <input name="description" placeholder="What the payment is for" autoComplete="off" className={inputClass} />
                   </label>
                   <label className={labelClass}>
                     How many

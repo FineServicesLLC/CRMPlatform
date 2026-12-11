@@ -39,7 +39,8 @@ describe("migrations", () => {
       "20261211000000_api_keys.sql",
       "20261211010000_midnight_default.sql",
       "20261211020000_team_invites.sql",
-      "20261211030000_facebook_forms.sql",
+      "20261211030000_starter_pipeline.sql",
+      "20261211040000_facebook_forms.sql",
     ]);
   });
 
