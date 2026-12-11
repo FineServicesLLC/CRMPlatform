@@ -36,9 +36,31 @@ export type AppleSettings = {
   bundleId: string;
 };
 
+/**
+ * Google offers the client as a downloadable JSON file, and pasting that whole
+ * file into the secret box is an easy mistake. Pull the real values out of it.
+ */
+export function readGoogleClientFile(pasted: string): { clientId?: string; clientSecret?: string } | undefined {
+  if (!pasted.startsWith("{")) return undefined;
+  try {
+    const file = JSON.parse(pasted) as Record<string, { client_id?: unknown; client_secret?: unknown }>;
+    const client = file.web ?? file.installed;
+    if (!client) return undefined;
+    const pick = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+    return { clientId: pick(client.client_id), clientSecret: pick(client.client_secret) };
+  } catch {
+    return undefined;
+  }
+}
+
 export function googleSettings(env: Env = process.env): GoogleSettings | undefined {
-  const webClientId = value(env, "GOOGLE_SIGNIN_CLIENT_ID");
-  const clientSecret = value(env, "GOOGLE_SIGNIN_CLIENT_SECRET");
+  let webClientId = value(env, "GOOGLE_SIGNIN_CLIENT_ID");
+  let clientSecret = value(env, "GOOGLE_SIGNIN_CLIENT_SECRET");
+  const file = clientSecret ? readGoogleClientFile(clientSecret) : undefined;
+  if (file) {
+    clientSecret = file.clientSecret;
+    webClientId = file.clientId ?? webClientId;
+  }
   if (!webClientId || !clientSecret) return undefined;
   return { webClientId, clientSecret, iosClientId: value(env, "GOOGLE_IOS_CLIENT_ID") };
 }

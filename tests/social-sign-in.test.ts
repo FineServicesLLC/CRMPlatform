@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   appleClientSecret,
   appleSettings,
+  googleSettings,
   normalizePrivateKey,
   socialSignInOptions,
 } from "../src/lib/social-sign-in";
@@ -35,6 +36,25 @@ describe("which buttons show", () => {
       apple: true,
       googleIosClientId: env.GOOGLE_IOS_CLIENT_ID,
     });
+  });
+});
+
+describe("Google client secret", () => {
+  it("accepts Google's whole downloaded client file pasted as the secret", () => {
+    const file = JSON.stringify({
+      web: {
+        client_id: "file-client.apps.googleusercontent.com",
+        client_secret: "GOCSPX-from-file",
+        redirect_uris: ["https://example.test/api/auth/callback/google"],
+      },
+    });
+    const settings = googleSettings({ ...env, GOOGLE_SIGNIN_CLIENT_SECRET: file });
+    expect(settings?.clientSecret).toBe("GOCSPX-from-file");
+    expect(settings?.webClientId).toBe("file-client.apps.googleusercontent.com");
+  });
+
+  it("leaves a plain secret alone", () => {
+    expect(googleSettings({ ...env, GOOGLE_SIGNIN_CLIENT_SECRET: " GOCSPX-plain " })?.clientSecret).toBe("GOCSPX-plain");
   });
 });
 
