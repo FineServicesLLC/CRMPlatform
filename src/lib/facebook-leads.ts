@@ -88,6 +88,8 @@ export type LeadDetails = {
   field_data?: { name?: string; values?: unknown[] }[];
   /** The form's questions, saved alongside so stored answers can be read later. */
   form_questions?: FormQuestion[] | null;
+  /** Why Meta would not share the form's questions, when it would not. */
+  form_questions_error?: string | null;
 };
 
 /**
@@ -226,16 +228,23 @@ export async function fetchLead(fetcher: Fetcher, pageAccessToken: string, leadg
 /**
  * Reads a lead form's questions and their choices. Best effort: a lead is
  * still imported when Meta will not share them, only with less readable
- * answers, so this returns null rather than failing.
+ * answers, so this never throws. `error` says why Meta refused, to show the
+ * business on the settings screen.
  */
-export async function fetchFormQuestions(fetcher: Fetcher, pageAccessToken: string, formId: string | null | undefined): Promise<FormQuestion[] | null> {
-  if (!formId || !/^[0-9]{1,30}$/.test(formId)) return null;
+export async function readFormQuestions(
+  fetcher: Fetcher,
+  pageAccessToken: string,
+  formId: string | null | undefined,
+): Promise<{ questions: FormQuestion[] | null; error: string | null }> {
+  if (!formId || !/^[0-9]{1,30}$/.test(formId)) return { questions: null, error: "The lead did not say which form it came from." };
   try {
     const url = `${GRAPH}/${encodeURIComponent(formId)}?fields=questions`;
     const response = await fetcher(url, withToken(pageAccessToken));
     const body = (await response.json().catch(() => null)) as { questions?: unknown } | null;
-    if (!response.ok || !Array.isArray(body?.questions)) return null;
-    return body.questions
+    if (!response.ok || !Array.isArray(body?.questions)) {
+      return { questions: null, error: response.ok ? "Facebook sent the form without its questions." : graphMessage(body, response.status) };
+    }
+    const questions = body.questions
       .filter((question): question is FormQuestion => typeof (question as FormQuestion)?.key === "string")
       .map((question) => ({
         key: question.key,
@@ -245,9 +254,15 @@ export async function fetchFormQuestions(fetcher: Fetcher, pageAccessToken: stri
           ? question.options.map((option) => ({ key: String(option?.key ?? ""), value: String(option?.value ?? "").slice(0, 300) }))
           : undefined,
       }));
-  } catch {
-    return null;
+    return { questions, error: null };
+  } catch (error) {
+    return { questions: null, error: `Could not reach Facebook: ${error instanceof Error ? error.message.slice(0, 200) : "unknown error"}` };
   }
+}
+
+/** The form's questions, or null when Meta will not share them. */
+export async function fetchFormQuestions(fetcher: Fetcher, pageAccessToken: string, formId: string | null | undefined): Promise<FormQuestion[] | null> {
+  return (await readFormQuestions(fetcher, pageAccessToken, formId)).questions;
 }
 
 /** Tells Meta to send this Page's new leads to the app. */
@@ -380,6 +395,8 @@ export type LeadRow = {
   contactId: string | null;
   contactName: string | null;
   receivedAt: Date;
+  /** Why the form's multiple-choice answers could not be turned into words, if so. */
+  answersProblem: string | null;
 };
 
 /** The latest leads received, newest first, for the settings screen. */
@@ -387,7 +404,11 @@ export async function listLeads(db: Db, actor: Actor, limit = 20): Promise<LeadR
   return db.asSystem(async (client) => {
     await requireAdmin(client, actor);
     const rows = await client.query(
-      `select l.id, l.status, l.error, l.contact_id, c.name as contact_name, l.received_at
+      `select l.id, l.status, l.error, l.contact_id, c.name as contact_name, l.received_at,
+              case when jsonb_typeof(l.details -> 'form_questions') = 'array' then null
+                   when l.details ? 'form_questions'
+                     then coalesce(l.details ->> 'form_questions_error', 'Facebook did not share the form.')
+              end as answers_problem
          from facebook_leads l left join contacts c on c.id = l.contact_id and c.deleted_at is null
         where l.location_id = $1 order by l.received_at desc limit $2`,
       [actor.locationId, limit],
@@ -399,6 +420,7 @@ export async function listLeads(db: Db, actor: Actor, limit = 20): Promise<LeadR
       contactId: row.contact_name ? row.contact_id : null,
       contactName: row.contact_name,
       receivedAt: row.received_at,
+      answersProblem: row.status === "imported" ? (row.answers_problem ?? null) : null,
     }));
   });
 }
@@ -466,8 +488,9 @@ export async function processLead(db: Db, fetcher: Fetcher, leadRowId: string): 
 
   try {
     const fetched = await fetchLead(fetcher, pending.page_access_token, pending.leadgen_id);
-    const questions = await fetchFormQuestions(fetcher, pending.page_access_token, fetched.form_id ?? pending.form_id);
-    const details: LeadDetails = { ...fetched, form_questions: questions };
+    const form = await readFormQuestions(fetcher, pending.page_access_token, fetched.form_id ?? pending.form_id);
+    if (form.error) console.error("facebook lead form questions not read", leadRowId, form.error);
+    const details: LeadDetails = { ...fetched, form_questions: form.questions, form_questions_error: form.error };
     const lead = mapLead(details);
     if (!lead.email && !lead.phone && !lead.firstName && !lead.lastName) {
       throw new FacebookError("The lead has no name, email or phone number.");
@@ -654,9 +677,10 @@ export async function refreshAnswers(db: Db, fetcher: Fetcher, locationId: strin
   let fixed = 0;
   for (const row of rows) {
     const details = row.details as LeadDetails;
-    const questions = await fetchFormQuestions(fetcher, row.page_access_token, details.form_id ?? row.form_id);
+    const { questions, error } = await readFormQuestions(fetcher, row.page_access_token, details.form_id ?? row.form_id);
+    if (error) console.error("facebook lead form questions not read", row.id, error);
     const before = noteBody(mapLead(details, null), details);
-    const updated: LeadDetails = { ...details, form_questions: questions };
+    const updated: LeadDetails = { ...details, form_questions: questions, form_questions_error: error };
     const lead = mapLead(updated);
     await db.asSystem(async (client) => {
       if (questions) {

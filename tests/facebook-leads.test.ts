@@ -356,6 +356,10 @@ describe("multiple-choice answers", () => {
     const [rowId] = await storeNotices(db, readNotices(notice("9102")));
     expect(await processLead(db, meta({ "9102": lead("9102", "chel2@example.test") }).fetcher, rowId)).toBe(true);
     expect(await noteFor("chel2@example.test")).toContain("Budget range: o1");
+    // The settings screen says why, so the business can see what to fix.
+    const shown = (await listLeads(db, owner)).find((row) => row.id === rowId)!;
+    expect(shown.status).toBe("imported");
+    expect(shown.answersProblem).toContain("Facebook answered 404");
 
     const withForm = meta({ [FORM]: form as unknown as LeadDetails }).fetcher;
     // The timer looks once; a form Meta refused is only asked for again from settings.
@@ -365,6 +369,7 @@ describe("multiple-choice answers", () => {
     expect(note).toContain("Budget range: $5,000+");
     expect(note).toContain("When would you like to start?: ASAP");
     expect(await budgetFor("chel2@example.test")).toBe("$5,000+");
+    expect((await listLeads(db, owner)).find((row) => row.id === rowId)!.answersProblem).toBeNull();
     expect(await refreshAnswers(db, withForm, ids.locationA, true)).toBe(0);
   });
 
