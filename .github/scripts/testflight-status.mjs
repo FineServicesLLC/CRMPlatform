@@ -1,6 +1,18 @@
 // Reports the newest TestFlight builds and unblocks the two usual hold-ups.
 // Run by .github/workflows/testflight-status.yml; prints Markdown for the run summary.
 import { createPrivateKey, sign } from "node:crypto";
+import { appendFileSync, readFileSync } from "node:fs";
+
+// The report goes to the run summary; plain output stays in the log.
+const log = (...parts) =>
+  process.env.GITHUB_STEP_SUMMARY ? appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${parts.join(" ")}\n`) : console.log(...parts);
+
+// Invite details come from the run's inputs, read from the event file so the
+// tester's email never appears in the (public) log or summary.
+const inputs = process.env.GITHUB_EVENT_PATH ? (JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")).inputs ?? {}) : {};
+for (const v of [inputs.invite_email, inputs.invite_first_name, inputs.invite_last_name]) {
+  if (v?.trim()) console.log(`::add-mask::${v.trim()}`);
+}
 
 const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, BUNDLE_ID } = process.env;
 // Rebuild the PEM from its base64 body, whatever shape the secret was pasted in
@@ -31,19 +43,19 @@ const builds = await api(`/builds?filter[app]=${app.id}&sort=-uploadedDate&limit
 const groups = await api(`/apps/${app.id}/betaGroups?limit=50`);
 const internal = groups.data.filter((g) => g.attributes.isInternalGroup);
 
-console.log(`## TestFlight builds for ${app.attributes.name}\n`);
-console.log("| Build | Uploaded | Processing | Export compliance | Internal testing | Groups |");
-console.log("|---|---|---|---|---|---|");
+log(`## TestFlight builds for ${app.attributes.name}\n`);
+log("| Build | Uploaded | Processing | Export compliance | Internal testing | Groups |");
+log("|---|---|---|---|---|---|");
 for (const b of builds.data) {
   const a = b.attributes;
   const detail = builds.included?.find((i) => i.type === "buildBetaDetails" && i.id === b.relationships.buildBetaDetail.data?.id);
   const inGroups = (b.relationships.betaGroups?.data ?? []).map((g) => groups.data.find((x) => x.id === g.id)?.attributes.name ?? g.id);
-  console.log(
+  log(
     `| ${a.version} | ${a.uploadedDate} | ${a.processingState} | ${a.usesNonExemptEncryption === null ? "**not answered**" : a.usesNonExemptEncryption ? "uses encryption" : "answered: none"} | ${detail?.attributes.internalBuildState ?? "?"} | ${inGroups.join(", ") || "none"} |`,
   );
 }
 
-console.log("\n### Fixes made\n");
+log("\n### Fixes made\n");
 let fixes = 0;
 for (const b of builds.data) {
   const a = b.attributes;
@@ -53,7 +65,7 @@ for (const b of builds.data) {
       method: "PATCH",
       body: JSON.stringify({ data: { type: "builds", id: b.id, attributes: { usesNonExemptEncryption: false } } }),
     });
-    console.log(`- Build ${a.version}: answered export compliance (no non-exempt encryption).`);
+    log(`- Build ${a.version}: answered export compliance (no non-exempt encryption).`);
     fixes++;
   }
   const have = new Set((b.relationships.betaGroups?.data ?? []).map((g) => g.id));
@@ -63,20 +75,20 @@ for (const b of builds.data) {
       method: "POST",
       body: JSON.stringify({ data: [{ type: "builds", id: b.id }] }),
     });
-    console.log(`- Build ${a.version}: added to tester group "${g.attributes.name}".`);
+    log(`- Build ${a.version}: added to tester group "${g.attributes.name}".`);
     fixes++;
   }
 }
-if (!fixes) console.log("- Nothing needed fixing.");
-console.log(`\nInternal groups: ${internal.map((g) => g.attributes.name).join(", ") || "none"}`);
+if (!fixes) log("- Nothing needed fixing.");
+log(`\nInternal groups: ${internal.map((g) => g.attributes.name).join(", ") || "none"}`);
 
 // Optional: invite one outside tester to the newest processed build.
-const inviteEmail = process.env.INVITE_EMAIL?.trim();
+const inviteEmail = inputs.invite_email?.trim();
 if (inviteEmail) {
-  const groupName = process.env.OUTSIDE_GROUP?.trim() || "Outside testers";
+  const groupName = inputs.outside_group?.trim() || "Outside testers";
   const outside = groups.data.find((g) => !g.attributes.isInternalGroup && g.attributes.name === groupName);
   if (!outside) throw new Error(`No outside tester group called "${groupName}"`);
-  console.log(`\n### Outside tester invite (${groupName})\n`);
+  log(`\n### Outside tester invite (${groupName})\n`);
 
   const newest = builds.data.find((b) => b.attributes.processingState === "VALID");
   if (!newest) throw new Error("No processed build yet; try again in a few minutes.");
@@ -87,7 +99,7 @@ if (inviteEmail) {
       method: "POST",
       body: JSON.stringify({ data: [{ type: "builds", id: newest.id }] }),
     });
-    console.log(`- Build ${version}: added to "${groupName}".`);
+    log(`- Build ${version}: added to "${groupName}".`);
   }
 
   const notes = await api(`/builds/${newest.id}/betaBuildLocalizations`);
@@ -108,7 +120,7 @@ if (inviteEmail) {
             },
       ),
     });
-    console.log(`- Build ${version}: added "What to Test" notes.`);
+    log(`- Build ${version}: added "What to Test" notes.`);
   }
 
   const detail = await api(`/builds/${newest.id}/buildBetaDetail`);
@@ -120,9 +132,9 @@ if (inviteEmail) {
         data: { type: "betaAppReviewSubmissions", relationships: { build: { data: { type: "builds", id: newest.id } } } },
       }),
     });
-    console.log(`- Build ${version}: sent to Apple's beta review (usually under a day).`);
+    log(`- Build ${version}: sent to Apple's beta review (usually under a day).`);
   } else {
-    console.log(`- Build ${version}: outside testing state is ${externalState}.`);
+    log(`- Build ${version}: outside testing state is ${externalState}.`);
   }
 
   const found = await api(`/betaTesters?filter[email]=${encodeURIComponent(inviteEmail)}`);
@@ -139,15 +151,15 @@ if (inviteEmail) {
           type: "betaTesters",
           attributes: {
             email: inviteEmail,
-            firstName: process.env.INVITE_FIRST_NAME?.trim() || undefined,
-            lastName: process.env.INVITE_LAST_NAME?.trim() || undefined,
+            firstName: inputs.invite_first_name?.trim() || undefined,
+            lastName: inputs.invite_last_name?.trim() || undefined,
           },
           relationships: { betaGroups: { data: [{ type: "betaGroups", id: outside.id }] } },
         },
       }),
     });
   }
-  console.log(`- Invited ${inviteEmail} to "${groupName}". Apple emails the invite once the build is approved for outside testing.`);
+  log(`- Invited the tester to "${groupName}". Apple emails the invite once the build is approved for outside testing.`);
   const g = outside.attributes;
-  console.log(`- Public link: ${g.publicLinkEnabled && g.publicLink ? g.publicLink : "off"}`);
+  log(`- Public link: ${g.publicLinkEnabled && g.publicLink ? g.publicLink : "off"}`);
 }
