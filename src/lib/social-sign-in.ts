@@ -5,8 +5,9 @@ import { createPrivateKey, sign } from "node:crypto";
  *
  * Each provider turns on only when all of its settings are present, so the
  * site keeps working (with email and password alone) before they are entered.
- * Neither provider ever creates an account: a person can use one only when
- * their Google or Apple email matches someone an admin already added.
+ * Someone whose Google or Apple email matches an existing sign-in is signed in
+ * as that person. Anyone else gets a new sign-in with their own practice
+ * business (see givePracticeBusiness in accounts.ts), never anyone else's.
  *
  * Google
  * - GOOGLE_SIGNIN_CLIENT_ID, GOOGLE_SIGNIN_CLIENT_SECRET: the "Web application" OAuth client.
@@ -144,7 +145,6 @@ export function socialProviders(env: Env = process.env) {
         // ID tokens from the native Google sheet in the iPhone app verify.
         clientId: google.iosClientId ? [google.webClientId, google.iosClientId] : google.webClientId,
         clientSecret: google.clientSecret,
-        disableImplicitSignUp: true,
         prompt: "select_account" as const,
       },
     }),
@@ -155,7 +155,6 @@ export function socialProviders(env: Env = process.env) {
         // Website tokens are issued to the Services ID; tokens from the native
         // Apple sheet in the iPhone app are issued to the app's bundle ID.
         audience: [apple.servicesId, apple.bundleId],
-        disableImplicitSignUp: true,
       },
     }),
   };

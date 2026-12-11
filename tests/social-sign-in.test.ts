@@ -179,15 +179,19 @@ describe("signing in with Google or Apple", () => {
     expect((await signIn("google", token)).user.email).toBe("pat@example.test");
   });
 
-  it("never creates an account for a stranger", async () => {
+  it("gives a stranger their own practice business, never the owner's", async () => {
     const before = await peopleCount();
-    await expect(signIn("google", await googleToken({ email: "stranger@example.test", sub: "g-2" }))).rejects.toThrow(
-      /signup disabled/,
-    );
-    await expect(signIn("apple", await appleToken({ email: "stranger@example.test", sub: "a-2" }))).rejects.toThrow(
-      /signup disabled/,
-    );
-    expect(await peopleCount()).toBe(before);
+    const google = await signIn("google", await googleToken({ email: "stranger@example.test", sub: "g-2" }));
+    const apple = await signIn("apple", await appleToken({ email: "other-stranger@example.test", sub: "a-2" }));
+    expect(await peopleCount()).toBe(before + 2);
+    for (const result of [google, apple]) {
+      expect(result.token).toBeTruthy();
+      const rows = await db.admin.query(
+        "select l.name, lu.role from location_users lu join locations l on l.id = lu.location_id where lu.user_id = $1",
+        [result.user.id],
+      );
+      expect(rows.rows).toEqual([{ name: "Demo Flooring Co", role: "admin" }]);
+    }
   });
 
   it("refuses an address Google has not verified", async () => {
