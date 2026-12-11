@@ -64,9 +64,12 @@ export function appleSettings(env: Env = process.env): AppleSettings | undefined
  * middle of the file.
  */
 export function normalizePrivateKey(pasted: string): string {
-  const text = pasted.replace(/\\n/g, "\n").replace(/\r/g, "").trim();
-  if (text.includes("BEGIN PRIVATE KEY")) return `${text}\n`;
-  const body = text.replace(/\s+/g, "");
+  // Single-line boxes (like Netlify's) squash the file's line breaks, so
+  // rebuild the PEM from the base64 body whatever shape it arrived in.
+  const body = pasted
+    .replace(/\\n/g, "\n")
+    .replace(/-----(BEGIN|END) PRIVATE KEY-----/g, "")
+    .replace(/\s+/g, "");
   const lines = body.match(/.{1,64}/g) ?? [];
   return `-----BEGIN PRIVATE KEY-----\n${lines.join("\n")}\n-----END PRIVATE KEY-----\n`;
 }
