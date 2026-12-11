@@ -9,6 +9,7 @@ const TABS = [
   { label: "Import", href: "/settings/import" },
   { label: "Export", href: "/settings/export" },
   { label: "Demo account", href: "/settings/demo" },
+  { label: "API access", href: "/settings/api" },
 ];
 
 export function SettingsHeader({ active }: { active: string }) {

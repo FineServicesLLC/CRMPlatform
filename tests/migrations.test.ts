@@ -36,6 +36,7 @@ describe("migrations", () => {
       "20261207090000_memberships.sql",
       "20261207100000_ai_agents.sql",
       "20261208000000_instant_quotes.sql",
+    "20261211000000_api_keys.sql",
     ]);
   });
 
