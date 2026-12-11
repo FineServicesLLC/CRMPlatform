@@ -3,13 +3,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { db } from "@/lib/db";
 import { getApp, redirectUri, siteBase } from "@/lib/facebook-connect";
-import { getConnection, listLeads, verifyToken } from "@/lib/facebook-leads";
+import { getConnection, listFormsToTeach, listLeads, verifyToken } from "@/lib/facebook-leads";
 import { formatDateTime } from "@/lib/format";
 import { listPipelines } from "@/lib/opportunities";
 import { requireUser } from "@/lib/session";
 import { SettingsHeader } from "../settings-header";
 import { removeConnectionAction, retryLeadsAction } from "./actions";
-import { AppForm, PagePicker, StageForm } from "./forms";
+import { AppForm, FormChoicesForm, PagePicker, StageForm } from "./forms";
 
 export const metadata: Metadata = { title: "Facebook leads" };
 
@@ -36,11 +36,12 @@ async function Facebook({ searchParams }: Pick<PageProps<"/settings/facebook">, 
   const actor = { userId: user.userId, locationId: user.locationId };
   const params = await searchParams;
   const outcome = first(params.fb);
-  const [app, connection, pipelines, leads] = await Promise.all([
+  const [app, connection, pipelines, leads, formsToTeach] = await Promise.all([
     getApp(db(), actor),
     getConnection(db(), actor),
     listPipelines(db(), actor),
     listLeads(db(), actor),
+    listFormsToTeach(db(), actor),
   ]);
   const stages = pipelines.flatMap((pipeline) =>
     pipeline.stages.map((stage) => ({ value: `${pipeline.id}:${stage.id}`, label: `${pipeline.name}: ${stage.name}` })),
@@ -148,6 +149,17 @@ async function Facebook({ searchParams }: Pick<PageProps<"/settings/facebook">, 
             </div>
           </details>
         )}
+
+        {formsToTeach.map((form) => (
+          <section key={form.formId} className="rounded-lg border border-line bg-background p-5">
+            <h2 className="text-base font-semibold">Lead form choices</h2>
+            <p className="mb-4 mt-1 text-sm text-muted">
+              Facebook sends each tapped choice as a code, and would not share this form&apos;s list of choices. Type them once and every lead
+              from this form, past and future, shows the real answers.
+            </p>
+            <FormChoicesForm form={form} />
+          </section>
+        ))}
 
         <section className="rounded-lg border border-line bg-background p-5">
           <div className="mb-3 flex items-center justify-between gap-3">

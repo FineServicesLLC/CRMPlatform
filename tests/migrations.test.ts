@@ -41,6 +41,7 @@ describe("migrations", () => {
       "20261211020000_team_invites.sql",
       "20261211030000_starter_pipeline.sql",
       "20261212000000_site_pages.sql",
+      "20261212010000_facebook_forms.sql",
     ]);
   });
 

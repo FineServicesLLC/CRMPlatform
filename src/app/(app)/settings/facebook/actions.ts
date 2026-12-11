@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { db } from "@/lib/db";
 import { choosePage, saveApp, setLeadStage } from "@/lib/facebook-connect";
-import { FacebookError, refreshAnswers, removeConnection, retryPending, type Fetcher } from "@/lib/facebook-leads";
+import { FacebookError, refreshAnswers, removeConnection, retryPending, saveFormChoices, type Fetcher } from "@/lib/facebook-leads";
 import { requireUser } from "@/lib/session";
 
 export type FacebookFormState = { error?: string; saved?: boolean };
@@ -62,4 +62,20 @@ export async function retryLeadsAction(): Promise<void> {
   await retryPending(db(), graph, user.locationId);
   await refreshAnswers(db(), graph, user.locationId, true);
   refresh();
+}
+
+/** A lead form's choices, typed in because Meta would not share the form. Fixes the leads already in. */
+export async function saveFormChoicesAction(_previous: FacebookFormState, form: FormData): Promise<FacebookFormState> {
+  return attempt(async (actor) => {
+    const questions: { key: string; label: string; choices: string[] }[] = [];
+    for (let index = 0; index < 50 && form.has(`q${index}_key`); index++) {
+      questions.push({
+        key: text(form, `q${index}_key`),
+        label: text(form, `q${index}_label`),
+        choices: text(form, `q${index}_choices`).split("\n"),
+      });
+    }
+    await saveFormChoices(db(), actor, text(form, "formId"), questions);
+    await refreshAnswers(db(), graph, actor.locationId, true);
+  });
 }

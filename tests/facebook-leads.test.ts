@@ -9,8 +9,10 @@ import {
   mapLead,
   processLead,
   readNotices,
+  listFormsToTeach,
   refreshAnswers,
   retryPending,
+  saveFormChoices,
   saveConnection,
   secretsForPages,
   signatureMatches,
@@ -386,5 +388,36 @@ describe("multiple-choice answers", () => {
     expect(await refreshAnswers(db, meta({ [FORM]: form as unknown as LeadDetails }).fetcher)).toBe(1);
     expect(await noteFor("chel3@example.test")).toContain("Budget range: $5,000+");
     expect(await budgetFor("chel3@example.test")).toBe("$2,000 - $3,500");
+  });
+
+  it("uses choices typed on the settings screen when Meta will not share the form", async () => {
+    const [rowId] = await storeNotices(db, readNotices(notice("9104")));
+    expect(await processLead(db, meta({ "9104": lead("9104", "chel4@example.test") }).fetcher, rowId)).toBe(true);
+    expect(await noteFor("chel4@example.test")).toContain("Budget range: o1");
+
+    const forms = await listFormsToTeach(db, owner);
+    const asked = forms.find((form) => form.formId === FORM)!;
+    expect(asked.questions.map((question) => [question.key, question.seen])).toEqual([
+      ["budget_range", ["o1"]],
+      ["when_would_you_like_to_start?", ["o0"]],
+    ]);
+    await expect(listFormsToTeach(db, { userId: ids.outsider, locationId: ids.locationA })).rejects.toThrow(FacebookError);
+
+    await saveFormChoices(db, owner, FORM, [
+      { key: "budget_range", label: "Budget range", choices: ["$2,000 - $3,500", "$5,000+", ""] },
+      { key: "when_would_you_like_to_start?", label: "When would you like to start?", choices: ["ASAP"] },
+    ]);
+    // Meta still refuses, but the saved choices are enough.
+    const refusing = meta().fetcher;
+    expect(await refreshAnswers(db, refusing, ids.locationA, true)).toBe(1);
+    expect(await noteFor("chel4@example.test")).toContain("Budget range: $5,000+");
+    expect(await budgetFor("chel4@example.test")).toBe("$5,000+");
+    expect((await listLeads(db, owner)).find((row) => row.id === rowId)!.answersProblem).toBeNull();
+    expect((await listFormsToTeach(db, owner)).find((form) => form.formId === FORM)).toBeUndefined();
+
+    // A new lead from the same form comes in right the first time.
+    const [nextId] = await storeNotices(db, readNotices(notice("9105")));
+    expect(await processLead(db, meta({ "9105": lead("9105", "chel5@example.test") }).fetcher, nextId)).toBe(true);
+    expect(await noteFor("chel5@example.test")).toContain("When would you like to start?: ASAP");
   });
 });
