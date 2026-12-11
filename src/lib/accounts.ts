@@ -1,4 +1,5 @@
 import { auth, MIN_PASSWORD_LENGTH } from "./auth";
+import type { PoolClient } from "pg";
 import { db } from "./db";
 
 export type NewOwner = {
@@ -128,6 +129,17 @@ export async function createDemoAccount(
        values ($1::text, 'credential', $1::uuid, $2, now())`,
       [userId, passwordHash],
     );
+    const locationId = await seedPracticeBusiness(client, userId, email);
+    return { userId, locationId };
+  });
+}
+
+/**
+ * Gives one person their own practice business (Demo Flooring Co, with
+ * made-up customers and jobs) and makes them its admin. Used for demo
+ * sign-ins.
+ */
+export async function seedPracticeBusiness(client: PoolClient, userId: string, email: string): Promise<string> {
     const location = await client.query(
       "insert into public.locations (name, email, timezone) values ('Demo Flooring Co', $1, 'America/Chicago') returning id",
       [email],
@@ -179,6 +191,27 @@ export async function createDemoAccount(
         ],
       );
     }
-    return { userId, locationId };
+    return locationId;
+}
+
+/**
+ * Runs after Google or Apple creates a brand-new sign-in: that person gets
+ * their own empty business, set up the same way as the owner's, and is its
+ * admin. They never get access to anyone else's.
+ */
+export async function giveOwnBusiness(user: { id: string; name?: string | null; email: string }): Promise<void> {
+  const email = user.email.toLowerCase();
+  const name = user.name?.trim();
+  await db().asSystem(async (client) => {
+    const member = await client.query("select 1 from public.location_users where user_id = $1", [user.id]);
+    if (member.rowCount) return;
+    const location = await client.query(
+      "insert into public.locations (name, email, timezone) values ($1, $2, 'America/Chicago') returning id",
+      [name ? `${name}'s business` : "My business", email],
+    );
+    await client.query(
+      "insert into public.location_users (location_id, user_id, role) values ($1, $2, 'admin')",
+      [location.rows[0].id, user.id],
+    );
   });
 }
