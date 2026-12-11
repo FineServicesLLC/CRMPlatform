@@ -48,7 +48,7 @@ npm install
 npm run dev        # the app, at http://localhost:3000
 npm test           # needs Postgres 16+; see below
 npm run lint
-DATABASE_URL=... npm run db:migrate   # bring a database up to date
+DATABASE_URL=... npm run db:migrate   # bring a database up to date (production deploys do this on their own)
 npm run typecheck
 ```
 

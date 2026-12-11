@@ -5,3 +5,10 @@
   publish = ".next"
   # Skip the site build (and its credits) when a change only touches the iPhone app or its build recipe.
   ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)ios-app' ':(exclude).github/workflows/ios-testflight.yml'"
+
+# Production deploys bring the database up to date first, using the same
+# DATABASE_URL the site runs on. Each migration runs in its own transaction
+# and is recorded, so this is a no-op when nothing is new. If one fails, the
+# build stops and the previous deploy keeps serving.
+[context.production]
+  command = "npm run db:migrate && npm run build"
