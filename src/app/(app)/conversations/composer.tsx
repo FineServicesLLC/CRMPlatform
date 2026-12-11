@@ -109,7 +109,7 @@ function Body({ conversationId, mode, blocked, error, pending, agent }: BodyProp
         <button
           type="submit"
           disabled={pending || blocked}
-          className="h-9 shrink-0 rounded-md bg-accent px-4 text-sm font-semibold text-white disabled:opacity-60"
+          className="h-9 shrink-0 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent disabled:opacity-60"
         >
           {pending ? "Sending…" : mode === "comment" ? "Add note" : mode === "email" ? "Send email" : "Send text"}
         </button>

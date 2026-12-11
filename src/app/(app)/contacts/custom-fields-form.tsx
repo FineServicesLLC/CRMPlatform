@@ -116,7 +116,7 @@ export function CustomFieldsForm({ contactId, fields, values }: Props) {
         </details>
       ))}
       <div className="flex items-center gap-3 py-3">
-        <button type="submit" disabled={pending} className="h-10 rounded-md bg-accent px-4 text-sm font-semibold text-white disabled:opacity-60">
+        <button type="submit" disabled={pending} className="h-10 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent disabled:opacity-60">
           {pending ? "Saving…" : "Save fields"}
         </button>
         {state.error ? (

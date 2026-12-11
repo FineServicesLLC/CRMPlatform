@@ -76,7 +76,7 @@ async function Editor() {
           <blockquote className="mt-3 rounded-md bg-surface p-3 text-sm">{FOLLOW_UP.text.replace("{{contact.first_name}}", "Sam").replace("{{quote_link}}", "(their link)")}</blockquote>
           {admin ? (
             <form action={createFollowUpAction} className="mt-3">
-              <button type="submit" className="h-9 rounded-md bg-accent px-4 text-sm font-medium text-white">
+              <button type="submit" className="h-9 rounded-md bg-accent px-4 text-sm font-medium text-on-accent">
                 Set up the follow-up
               </button>
             </form>

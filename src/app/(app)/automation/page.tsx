@@ -56,7 +56,7 @@ async function Workflows() {
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      workflow.status === "published" ? "bg-accent text-white" : "bg-surface text-muted"
+                      workflow.status === "published" ? "bg-accent text-on-accent" : "bg-surface text-muted"
                     }`}
                   >
                     {workflow.status === "published" ? "On" : "Off (draft)"}

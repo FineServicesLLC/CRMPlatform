@@ -20,6 +20,8 @@ export type Opportunity = {
   name: string;
   contactId: string;
   contactName: string | null;
+  /** The contact's phone, so a card can offer Call. */
+  contactPhone: string | null;
   pipelineId: string;
   stageId: string;
   status: Status;
@@ -85,7 +87,7 @@ export async function createPipeline(db: Db, actor: Actor, rawName: string, rawS
 }
 
 const OPPORTUNITY_SELECT = `
-  select o.id, o.name, o.contact_id, c.name as contact_name, o.pipeline_id, o.pipeline_stage_id, o.status,
+  select o.id, o.name, o.contact_id, c.name as contact_name, c.phone as contact_phone, o.pipeline_id, o.pipeline_stage_id, o.status,
          o.monetary_value::float8 as value, o.source, o.created_at
     from opportunities o join contacts c on c.id = o.contact_id`;
 // Every read also requires c.deleted_at is null: deleting a contact hides its opportunities.
@@ -96,6 +98,7 @@ const toOpportunity = (row: any): Opportunity => ({
   name: row.name,
   contactId: row.contact_id,
   contactName: row.contact_name,
+  contactPhone: row.contact_phone ?? null,
   pipelineId: row.pipeline_id,
   stageId: row.pipeline_stage_id,
   status: row.status,

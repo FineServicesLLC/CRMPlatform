@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Icon } from "@/components/icons";
+import { signOutAction } from "../../(auth)/actions";
 
 export const metadata: Metadata = { title: "More" };
 
@@ -25,22 +27,26 @@ export default function MorePage() {
       <header className="border-b border-line bg-background px-6 py-3">
         <h1 className="text-lg font-semibold">More</h1>
       </header>
-      <div className="flex-1 bg-surface p-4 md:p-6">
-        <ul className="max-w-xl divide-y divide-line rounded-lg border border-line bg-background">
+      <div className="flex flex-1 flex-col gap-6 bg-surface p-4 md:p-6">
+        <ul className="max-w-xl overflow-hidden rounded-lg bg-background md:border md:border-line">
           {LINKS.map((link) => (
-            <li key={link.href}>
-              <Link href={link.href} className="flex items-center justify-between gap-3 p-4 hover:bg-surface">
-                <span>
-                  <span className="block text-sm font-semibold">{link.label}</span>
-                  <span className="block text-xs text-muted">{link.detail}</span>
+            <li key={link.href} className="border-t border-line first:border-t-0 md:ml-0">
+              <Link href={link.href} className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:bg-surface">
+                <span className="min-w-0">
+                  <span className="block font-medium md:text-sm md:font-semibold">{link.label}</span>
+                  <span className="block text-sm text-muted md:text-xs">{link.detail}</span>
                 </span>
-                <span aria-hidden className="text-muted">
-                  ›
-                </span>
+                <Icon name="chevron" size={18} strokeWidth={2.2} className="shrink-0 text-muted" />
               </Link>
             </li>
           ))}
         </ul>
+        {/* On a larger screen, Sign out sits at the foot of the side menu. */}
+        <form action={signOutAction} className="max-w-xl md:hidden">
+          <button type="submit" className="flex min-h-12 w-full items-center justify-center rounded-lg bg-background font-medium text-danger">
+            Sign out
+          </button>
+        </form>
       </div>
     </>
   );

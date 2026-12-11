@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Integrations" };
 const card = "flex flex-col rounded-lg border border-line bg-background p-5";
 const on = "rounded-md border border-line bg-surface p-3 text-sm";
 const quiet = "h-9 rounded-md border border-line px-3 text-xs font-medium text-muted hover:text-foreground";
-const primary = "flex h-10 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-white";
+const primary = "flex h-10 w-fit items-center rounded-md bg-accent px-4 text-sm font-semibold text-on-accent";
 const badge = "rounded-full border border-line px-2 py-0.5 text-[11px] font-semibold text-muted";
 const heading = "mb-3 mt-2 text-sm font-semibold text-muted";
 

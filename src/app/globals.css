@@ -2,15 +2,20 @@
 
 :root {
   color-scheme: light;
+  /* Grouped colors in the iPhone's own Settings style: white cards on a soft
+     gray page. Muted text is darker than Apple's secondary label, which
+     falls short of the 4.5:1 contrast that small text needs. */
   --background: #ffffff;
-  --foreground: #171717;
-  --surface: #f7f7f8;
-  --line: #e2e3e7;
-  --muted: #62646c;
-  --accent: #0f766e;
+  --foreground: #0a0a0a;
+  --surface: #f2f2f7;
+  --line: #e3e3e8;
+  --muted: #5e5e63;
+  --accent: #0d6b64;
+  --on-accent: #ffffff;
   --rail: #16191d;
   --rail-text: #c9ccd2;
   --danger: #b42318;
+  --warn: #92400e;
 }
 
 @theme inline {
@@ -20,27 +25,56 @@
   --color-line: var(--line);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-rail: var(--rail);
   --color-rail-text: var(--rail-text);
   --color-danger: var(--danger);
+  --color-warn: var(--warn);
+}
+
+/* Rounder corners everywhere, closer to current iOS: cards 20, controls 10. */
+@theme {
+  --radius-md: 0.625rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 1.5rem;
 }
 
 /* Light is the look everyone starts with. Dark is each person's own choice
    in Settings, not the device's. */
 :root[data-theme="dark"] {
+  /* Midnight: near-black page, raised charcoal cards, a mint accent. */
   color-scheme: dark;
-  --background: #0a0a0a;
-  --foreground: #ededed;
-  --surface: #141416;
-  --line: #2a2b30;
-  --muted: #9c9ea6;
-  --accent: #14a394;
-  --rail: #0e1013;
+  --background: #15171b;
+  --foreground: #f4f4f5;
+  --surface: #08090b;
+  --line: #262930;
+  --muted: #a1a1aa;
+  --accent: #5eead4;
+  /* Dark text on the bright mint: white on it would be unreadable. */
+  --on-accent: #042f2e;
+  --rail: #0b0d10;
   --rail-text: #c9ccd2;
-  --danger: #f97066;
+  --danger: #f87171;
+  --warn: #fcd34d;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* On a phone, each screen's title is an iOS large title sitting on the page
+   itself, not a white bar with a rule under it. Larger screens keep the bar. */
+@media (width < 48rem) {
+  main > header:first-child {
+    border-bottom-width: 0;
+    background: transparent;
+    padding: 0.25rem 1.25rem 0.5rem;
+  }
+  main > header:first-child h1 {
+    font-size: 2.125rem;
+    line-height: 2.5rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
 }

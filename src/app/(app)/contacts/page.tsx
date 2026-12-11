@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { formatPhone, listContacts, PAGE_SIZES } from "@/lib/contacts";
+import { Icon } from "@/components/icons";
 import { db } from "@/lib/db";
 import { formatAgo, formatDate, formatTime, initials } from "@/lib/format";
 import { requireUser } from "@/lib/session";
@@ -27,7 +28,7 @@ export default function ContactsPage({ searchParams }: PageProps<"/contacts">) {
 const first = (value: string | string[] | undefined) =>
   (Array.isArray(value) ? value[0] : value) ?? "";
 const inputClass =
-  "h-9 rounded-md border border-line bg-background px-3 text-sm outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
+  "h-12 rounded-2xl md:rounded-md border border-line bg-background px-3 text-base outline-none md:h-9 md:text-sm focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
 
 async function ContactList({
   searchParams,
@@ -49,12 +50,12 @@ async function ContactList({
     `/contacts?${new URLSearchParams({ ...(search && { q: search }), size: String(pageSize), page: String(target) })}`;
 
   return (
-    <section className="rounded-lg border border-line bg-background">
-      <div className="flex flex-wrap items-center gap-3 border-b border-line p-3">
+    <section className="md:rounded-lg md:border md:border-line md:bg-background">
+      <div className="flex flex-wrap items-center gap-3 pb-3 md:border-b md:border-line md:p-3">
         <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-semibold text-accent">
           {total} {total === 1 ? "Contact" : "Contacts"}
         </span>
-        <form className="ml-auto flex gap-2" role="search">
+        <form className="order-first flex w-full gap-2 md:order-none md:ml-auto md:w-auto" role="search">
           <input type="hidden" name="size" value={pageSize} />
           <input
             type="search"
@@ -62,19 +63,20 @@ async function ContactList({
             defaultValue={search}
             placeholder="Search contacts"
             aria-label="Search contacts"
-            className={`${inputClass} w-56`}
+            className={`${inputClass} min-w-0 flex-1 md:w-56 md:flex-none`}
           />
           <button
             type="submit"
-            className="h-9 rounded-md border border-line px-3 text-sm font-medium"
+            className="h-12 rounded-2xl md:rounded-md border border-line bg-background px-3 text-sm font-medium md:h-9"
           >
             Search
           </button>
         </form>
         <Link
           href="/contacts/new"
-          className="flex h-9 items-center rounded-md bg-accent px-3 text-sm font-semibold text-white"
+          className="ml-auto flex h-12 items-center gap-1.5 rounded-2xl md:rounded-md bg-accent px-3 text-sm font-semibold text-on-accent md:ml-0 md:h-9"
         >
+          <Icon name="plus" size={18} strokeWidth={2.4} className="md:hidden" />
           Add contact
         </Link>
       </div>
@@ -88,24 +90,24 @@ async function ContactList({
       ) : (
         <>
           {/* On a phone: one row each, with the number a thumb-tap away from a call. */}
-          <ul className="divide-y divide-line md:hidden">
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-background md:hidden">
             {rows.map((contact) => (
-              <li key={contact.id} className="flex items-center gap-2 px-3">
+              <li key={contact.id} className="flex items-center gap-2 pl-4 pr-3">
                 <Link
                   href={`/contacts/${contact.id}`}
                   className="flex min-w-0 flex-1 items-center gap-3 py-3"
                 >
                   <span
                     aria-hidden="true"
-                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-xs font-semibold text-accent"
+                    className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent/15 font-bold text-accent"
                   >
                     {initials(contact.name)}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">
+                    <span className="block truncate text-[17px] font-semibold">
                       {contact.name ?? "(no name)"}
                     </span>
-                    <span className="block truncate text-xs text-muted tabular-nums">
+                    <span className="block truncate text-sm text-muted tabular-nums">
                       {formatPhone(contact.phone) ||
                         contact.email ||
                         "No phone or email"}
@@ -116,18 +118,18 @@ async function ContactList({
                   <Link
                     prefetch={false} href={`/conversations?contact=${contact.id}&view=text`}
                     aria-label={`Text ${contact.name ?? "this contact"}`}
-                    className="flex h-11 shrink-0 items-center rounded-md border border-line px-4 text-sm font-semibold text-accent"
+                    className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface text-accent"
                   >
-                    Text
+                    <Icon name="inbox" size={20} strokeWidth={2.2} />
                   </Link>
                 ) : null}
                 {contact.phone ? (
                   <a
                     href={`tel:${contact.phone}`}
                     aria-label={`Call ${contact.name ?? "this contact"}`}
-                    className="flex h-11 shrink-0 items-center rounded-md border border-line px-4 text-sm font-semibold text-accent"
+                    className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent"
                   >
-                    Call
+                    <Icon name="phone" size={20} strokeWidth={2.4} />
                   </a>
                 ) : null}
               </li>
@@ -234,7 +236,7 @@ async function ContactList({
         </>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-line p-3 text-sm text-muted">
+      <div className="flex flex-wrap items-center gap-3 pt-3 text-sm text-muted md:border-t md:border-line md:p-3">
         <span>
           Page {page} of {pages}
         </span>

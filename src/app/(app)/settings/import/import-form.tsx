@@ -29,7 +29,7 @@ export function ImportForm({ fileNames }: { fileNames: string[] }) {
           multiple
           required
           accept=".csv,.txt"
-          className="rounded-md border border-dashed border-line bg-surface p-4 text-sm font-normal file:mr-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-white"
+          className="rounded-md border border-dashed border-line bg-surface p-4 text-sm font-normal file:mr-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-on-accent"
         />
         <span className="text-xs font-normal text-muted">
           Open the export folder, select all the files and choose them together. The {fileNames.length} files used are: {fileNames.join(", ")}. Others are ignored.
@@ -41,7 +41,7 @@ export function ImportForm({ fileNames }: { fileNames: string[] }) {
           {pending ? "Working…" : "Check the files"}
         </button>
         {ready ? (
-          <button type="submit" name="step" value="import" disabled={pending} className={`${button} bg-accent text-white`}>
+          <button type="submit" name="step" value="import" disabled={pending} className={`${button} bg-accent text-on-accent`}>
             Import now
           </button>
         ) : null}

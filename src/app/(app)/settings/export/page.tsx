@@ -42,7 +42,7 @@ async function Downloads() {
           <a
             href={`/settings/export/download?what=${item.what}`}
             download
-            className="flex h-9 items-center rounded-md bg-accent px-3 text-sm font-semibold text-white"
+            className="flex h-9 items-center rounded-md bg-accent px-3 text-sm font-semibold text-on-accent"
           >
             Download
           </a>

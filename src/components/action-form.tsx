@@ -24,7 +24,7 @@ export function ActionForm({ action, submitLabel, className, children }: Props) 
       <button
         type="submit"
         disabled={pending}
-        className="h-9 shrink-0 rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-60"
+        className="h-9 shrink-0 rounded-md bg-accent px-4 text-sm font-medium text-on-accent disabled:opacity-60"
       >
         {pending ? "Saving…" : submitLabel}
       </button>

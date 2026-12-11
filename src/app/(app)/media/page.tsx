@@ -86,7 +86,7 @@ async function Shown({ searchParams }: Pick<PageProps<"/media">, "searchParams">
                         {file.contactName ?? "Contact"}
                       </Link>
                     ) : null}
-                    {file.publicSlug ? <span className="w-fit rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white">Link is on</span> : null}
+                    {file.publicSlug ? <span className="w-fit rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-on-accent">Link is on</span> : null}
                     <details className="mt-auto pt-1 text-sm">
                       <summary className="cursor-pointer text-xs text-muted">Rename, share, more</summary>
                       <div className="mt-3 flex flex-col gap-3">

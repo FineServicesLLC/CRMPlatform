@@ -93,7 +93,7 @@ async function TaskList({ searchParams }: Pick<PageProps<"/tasks">, "searchParam
                 aria-current={active ? "page" : undefined}
                 className={`rounded-full px-3 py-1 text-xs font-semibold ${
                   active
-                    ? "bg-accent text-white"
+                    ? "bg-accent text-on-accent"
                     : item.key === "overdue" && count
                       ? "bg-danger/10 text-danger"
                       : "bg-surface text-muted hover:text-foreground"
@@ -132,7 +132,7 @@ async function TaskList({ searchParams }: Pick<PageProps<"/tasks">, "searchParam
                       type="submit"
                       aria-label={task.completed ? `Mark "${task.title}" not done` : `Mark "${task.title}" done`}
                       className={`mt-0.5 flex h-6 w-6 items-center justify-center rounded border text-xs font-bold ${
-                        task.completed ? "border-accent bg-accent text-white" : "border-line bg-background text-transparent hover:border-accent"
+                        task.completed ? "border-accent bg-accent text-on-accent" : "border-line bg-background text-transparent hover:border-accent"
                       }`}
                     >
                       ✓

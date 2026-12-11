@@ -35,8 +35,8 @@ const small = "h-9 rounded-md border border-line px-3 text-xs font-medium hover:
 function due(member: Membership): { text: string; tone: string } {
   if (member.status !== "active") return { text: STATUS_LABEL[member.status], tone: "bg-surface text-muted" };
   if (member.dueIn < 0) return { text: `${-member.dueIn} ${member.dueIn === -1 ? "day" : "days"} overdue`, tone: "bg-surface text-danger" };
-  if (member.dueIn === 0) return { text: "Renews today", tone: "bg-accent text-white" };
-  if (member.dueIn <= 30) return { text: `Renews in ${member.dueIn} ${member.dueIn === 1 ? "day" : "days"}`, tone: "bg-accent text-white" };
+  if (member.dueIn === 0) return { text: "Renews today", tone: "bg-accent text-on-accent" };
+  if (member.dueIn <= 30) return { text: `Renews in ${member.dueIn} ${member.dueIn === 1 ? "day" : "days"}`, tone: "bg-accent text-on-accent" };
   return { text: "Active", tone: "bg-surface text-muted" };
 }
 
@@ -130,7 +130,7 @@ async function Shown({ searchParams }: Pick<PageProps<"/memberships">, "searchPa
                             <form action={renewAction}>
                               <input type="hidden" name="id" value={member.id} />
                               <input type="hidden" name="bill" value="true" />
-                              <button type="submit" className="h-9 rounded-md bg-accent px-3 text-xs font-semibold text-white">
+                              <button type="submit" className="h-9 rounded-md bg-accent px-3 text-xs font-semibold text-on-accent">
                                 Renew and write the invoice
                               </button>
                             </form>
