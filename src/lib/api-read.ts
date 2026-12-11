@@ -1,5 +1,6 @@
 import type { Actor } from "./contacts";
 import type { Db } from "./db";
+import type { FormQuestion } from "./facebook-leads";
 
 /**
  * What an outside helper can read with a key. Everything here is read-only
@@ -27,15 +28,26 @@ export type ApiLead = {
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-/** Facebook sends answers as [{name, values: [..]}]; flattened to question -> answer. */
+/**
+ * Facebook sends answers as [{name, values: [..]}]; flattened to question ->
+ * answer. A multiple-choice answer arrives as the choice's key ("o2"), so it
+ * is swapped for the choice's words when the form's questions were saved.
+ */
 function answers(details: unknown): Record<string, string> | null {
   const fields = (details as { field_data?: unknown } | null)?.field_data;
   if (!Array.isArray(fields)) return null;
+  const questions = (details as { form_questions?: unknown }).form_questions;
+  const asked = new Map(
+    (Array.isArray(questions) ? (questions as FormQuestion[]) : []).map((question) => [String(question?.key ?? ""), question]),
+  );
   const out: Record<string, string> = {};
   for (const field of fields) {
     const name = (field as { name?: unknown }).name;
     const values = (field as { values?: unknown }).values;
-    if (typeof name === "string" && Array.isArray(values)) out[name] = values.map(String).join(", ");
+    if (typeof name !== "string" || !Array.isArray(values)) continue;
+    const question = asked.get(name);
+    const words = new Map((question?.options ?? []).map((option) => [String(option.key ?? ""), String(option.value ?? "")]));
+    out[name] = values.map((value) => words.get(String(value)) || String(value)).join(", ");
   }
   return out;
 }

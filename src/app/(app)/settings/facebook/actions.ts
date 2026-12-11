@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { db } from "@/lib/db";
 import { choosePage, saveApp, setLeadStage } from "@/lib/facebook-connect";
-import { FacebookError, removeConnection, retryPending, type Fetcher } from "@/lib/facebook-leads";
+import { FacebookError, refreshAnswers, removeConnection, retryPending, type Fetcher } from "@/lib/facebook-leads";
 import { requireUser } from "@/lib/session";
 
 export type FacebookFormState = { error?: string; saved?: boolean };
@@ -60,5 +60,6 @@ export async function retryLeadsAction(): Promise<void> {
   const user = await requireUser();
   if (user.role !== "admin") return;
   await retryPending(db(), graph, user.locationId);
+  await refreshAnswers(db(), graph, user.locationId, true);
   refresh();
 }

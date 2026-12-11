@@ -9,6 +9,7 @@ import {
   mapLead,
   processLead,
   readNotices,
+  refreshAnswers,
   retryPending,
   saveConnection,
   secretsForPages,
@@ -122,6 +123,30 @@ describe("reading a lead form", () => {
       postalCode: "60601",
     });
     expect(lead.answers).toEqual([{ question: "What size is your garage?", answer: "2 car" }]);
+  });
+
+  it("turns choice keys into the words on the form when the questions are known", () => {
+    const details: LeadDetails = {
+      id: "1",
+      field_data: [
+        { name: "first_name", values: ["Chel"] },
+        { name: "when_would_you_like_to_start?", values: ["o0"] },
+        { name: "what_would_you_like_to_upgrade?", values: ["o1", "o2"] },
+        { name: "anything_else?", values: ["o9 is my code"] },
+      ],
+    };
+    const questions = [
+      { key: "when_would_you_like_to_start?", label: "When would you like to start?", options: [{ key: "o0", value: "ASAP" }, { key: "o1", value: "Spring" }] },
+      { key: "what_would_you_like_to_upgrade?", label: "What would you like to upgrade?", options: [{ key: "o1", value: "Garage" }, { key: "o2", value: "Basement" }] },
+      { key: "anything_else?", label: "Anything else?" },
+    ];
+    expect(mapLead(details, questions).answers).toEqual([
+      { question: "When would you like to start?", answer: "ASAP" },
+      { question: "What would you like to upgrade?", answer: "Garage, Basement" },
+      { question: "Anything else?", answer: "o9 is my code" },
+    ]);
+    // Without the questions the keys are kept rather than dropped.
+    expect(mapLead(details).answers[0]).toEqual({ question: "When would you like to start?", answer: "o0" });
   });
 
   it("drops an email or phone that is not real instead of failing", () => {
@@ -256,7 +281,8 @@ describe("receiving leads", () => {
       return { ok: true, status: 200, json: async () => ({ id: "9004", field_data: [{ name: "email", values: ["cy@example.test"] }] }) };
     };
     expect(await processLead(db, fetcher, rowId)).toBe(true);
-    expect(calls).toHaveLength(2);
+    // Twice for the lead; the form's questions are a separate read.
+    expect(calls.filter((url) => url.includes("/9004?"))).toHaveLength(2);
   });
 
   it("marks a lead with nothing to identify the person as failed, without making a contact", async () => {
@@ -269,5 +295,91 @@ describe("receiving leads", () => {
   it("never touches another business", async () => {
     expect((await testDb.admin.query("select count(*)::int as n from contacts where location_id = $1 and source = 'Facebook lead form'", [ids.locationB])).rows[0].n).toBe(0);
     await expect(getConnection(db, { userId: ids.outsider, locationId: ids.locationA })).rejects.toThrow(FacebookError);
+  });
+});
+
+describe("multiple-choice answers", () => {
+  const FORM = "888";
+  const form = {
+    id: FORM,
+    questions: [
+      { key: "full_name", label: "Full name", type: "FULL_NAME" },
+      { key: "budget_range", label: "Budget range", type: "CUSTOM", options: [{ key: "o0", value: "$2,000 - $3,500" }, { key: "o1", value: "$5,000+" }] },
+      { key: "when_would_you_like_to_start?", label: "When would you like to start?", type: "CUSTOM", options: [{ key: "o0", value: "ASAP" }] },
+    ],
+  };
+  const lead = (id: string, email: string): LeadDetails => ({
+    id,
+    form_id: FORM,
+    field_data: [
+      { name: "full_name", values: ["Chel Gram"] },
+      { name: "email", values: [email] },
+      { name: "budget_range", values: ["o1"] },
+      { name: "when_would_you_like_to_start?", values: ["o0"] },
+    ],
+  });
+  let budgetField: string;
+
+  beforeAll(async () => {
+    const made = await testDb.admin.query(
+      `insert into custom_fields (location_id, name, field_key, data_type, options)
+       values ($1, 'Budget Range', 'contact.budget_range_fb_test', 'RADIO', '["$2,000 - $3,500", "$5,000+"]') returning id`,
+      [ids.locationA],
+    );
+    budgetField = made.rows[0].id;
+  });
+
+  const noteFor = async (email: string) =>
+    (await testDb.admin.query("select n.body from notes n join contacts c on c.id = n.contact_id where c.email = $1", [email])).rows[0].body as string;
+  const budgetFor = async (email: string) =>
+    (
+      await testDb.admin.query(
+        "select v.value from contact_custom_field_values v join contacts c on c.id = v.contact_id where c.email = $1 and v.custom_field_id = $2",
+        [email, budgetField],
+      )
+    ).rows[0]?.value;
+
+  it("saves the words the person picked, and fills the matching custom field", async () => {
+    const [rowId] = await storeNotices(db, readNotices(notice("9101")));
+    const { fetcher, calls } = meta({ "9101": lead("9101", "chel1@example.test"), [FORM]: form as unknown as LeadDetails });
+    expect(await processLead(db, fetcher, rowId)).toBe(true);
+    const note = await noteFor("chel1@example.test");
+    expect(note).toContain("Budget range: $5,000+");
+    expect(note).toContain("When would you like to start?: ASAP");
+    expect(note).not.toContain("o0");
+    expect(await budgetFor("chel1@example.test")).toBe("$5,000+");
+    // The form is read with the token in a header, like everything else.
+    expect(calls.find((call) => call.url.includes(`/${FORM}?fields=questions`))?.auth).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("still imports the lead when Meta will not share the form, and fixes it on a later try", async () => {
+    const [rowId] = await storeNotices(db, readNotices(notice("9102")));
+    expect(await processLead(db, meta({ "9102": lead("9102", "chel2@example.test") }).fetcher, rowId)).toBe(true);
+    expect(await noteFor("chel2@example.test")).toContain("Budget range: o1");
+
+    const withForm = meta({ [FORM]: form as unknown as LeadDetails }).fetcher;
+    // The timer looks once; a form Meta refused is only asked for again from settings.
+    expect(await refreshAnswers(db, withForm, ids.locationA)).toBe(0);
+    expect(await refreshAnswers(db, withForm, ids.locationA, true)).toBe(1);
+    const note = await noteFor("chel2@example.test");
+    expect(note).toContain("Budget range: $5,000+");
+    expect(note).toContain("When would you like to start?: ASAP");
+    expect(await budgetFor("chel2@example.test")).toBe("$5,000+");
+    expect(await refreshAnswers(db, withForm, ids.locationA, true)).toBe(0);
+  });
+
+  it("fixes leads saved before forms were read, without touching what the business typed", async () => {
+    const [rowId] = await storeNotices(db, readNotices(notice("9103")));
+    expect(await processLead(db, meta({ "9103": lead("9103", "chel3@example.test") }).fetcher, rowId)).toBe(true);
+    // As saved by the old code: no form_questions at all.
+    await testDb.admin.query("update facebook_leads set details = details - 'form_questions' where id = $1", [rowId]);
+    await testDb.admin.query(
+      `insert into contact_custom_field_values (contact_id, custom_field_id, location_id, value)
+       select contact_id, $1, location_id, '"$2,000 - $3,500"'::jsonb from facebook_leads where id = $2`,
+      [budgetField, rowId],
+    );
+    expect(await refreshAnswers(db, meta({ [FORM]: form as unknown as LeadDetails }).fetcher)).toBe(1);
+    expect(await noteFor("chel3@example.test")).toContain("Budget range: $5,000+");
+    expect(await budgetFor("chel3@example.test")).toBe("$2,000 - $3,500");
   });
 });
