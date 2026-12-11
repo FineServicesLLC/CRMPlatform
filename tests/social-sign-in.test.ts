@@ -16,8 +16,8 @@ const appleKey = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const applePem = appleKey.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
 
 const env = {
-  GOOGLE_CLIENT_ID: "web-client.apps.googleusercontent.com",
-  GOOGLE_CLIENT_SECRET: "google-secret",
+  GOOGLE_SIGNIN_CLIENT_ID: "web-client.apps.googleusercontent.com",
+  GOOGLE_SIGNIN_CLIENT_SECRET: "google-secret",
   GOOGLE_IOS_CLIENT_ID: "ios-client.apps.googleusercontent.com",
   APPLE_SERVICES_ID: "com.fineservicesllc.pipelinehq.web",
   APPLE_TEAM_ID: "TEAM123456",
@@ -28,7 +28,7 @@ const env = {
 describe("which buttons show", () => {
   it("shows nothing until a provider's settings are all there", () => {
     expect(socialSignInOptions({})).toEqual({ google: false, apple: false, googleIosClientId: undefined });
-    expect(socialSignInOptions({ GOOGLE_CLIENT_ID: "x" }).google).toBe(false);
+    expect(socialSignInOptions({ GOOGLE_SIGNIN_CLIENT_ID: "x" }).google).toBe(false);
     expect(socialSignInOptions({ ...env, APPLE_KEY_ID: " " }).apple).toBe(false);
     expect(socialSignInOptions(env)).toEqual({
       google: true,
@@ -95,7 +95,7 @@ describe("signing in with Google or Apple", () => {
       .setExpirationTime("10m")
       .sign(signingKey);
 
-  const googleToken = (claims: Record<string, unknown>, audience = env.GOOGLE_CLIENT_ID) =>
+  const googleToken = (claims: Record<string, unknown>, audience = env.GOOGLE_SIGNIN_CLIENT_ID) =>
     idToken(claims, "https://accounts.google.com", audience);
   const appleToken = (claims: Record<string, unknown>, audience = "com.fineservicesllc.pipelinehq") =>
     idToken(claims, "https://appleid.apple.com", audience);
@@ -194,7 +194,7 @@ describe("signing in with Google or Apple", () => {
     });
     const googleUrl = new URL(google.url!);
     expect(googleUrl.origin).toBe("https://accounts.google.com");
-    expect(googleUrl.searchParams.get("client_id")).toBe(env.GOOGLE_CLIENT_ID);
+    expect(googleUrl.searchParams.get("client_id")).toBe(env.GOOGLE_SIGNIN_CLIENT_ID);
     expect(googleUrl.searchParams.get("redirect_uri")).toBe("http://localhost:3000/api/auth/callback/google");
 
     const apple = await authModule.auth().api.signInSocial({

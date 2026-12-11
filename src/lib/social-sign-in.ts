@@ -9,7 +9,7 @@ import { createPrivateKey, sign } from "node:crypto";
  * their Google or Apple email matches someone an admin already added.
  *
  * Google
- * - GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET: the "Web application" OAuth client.
+ * - GOOGLE_SIGNIN_CLIENT_ID, GOOGLE_SIGNIN_CLIENT_SECRET: the "Web application" OAuth client.
  * - GOOGLE_IOS_CLIENT_ID (optional): the "iOS" OAuth client, for the native
  *   Google sheet inside the iPhone app.
  *
@@ -37,8 +37,8 @@ export type AppleSettings = {
 };
 
 export function googleSettings(env: Env = process.env): GoogleSettings | undefined {
-  const webClientId = value(env, "GOOGLE_CLIENT_ID");
-  const clientSecret = value(env, "GOOGLE_CLIENT_SECRET");
+  const webClientId = value(env, "GOOGLE_SIGNIN_CLIENT_ID");
+  const clientSecret = value(env, "GOOGLE_SIGNIN_CLIENT_SECRET");
   if (!webClientId || !clientSecret) return undefined;
   return { webClientId, clientSecret, iosClientId: value(env, "GOOGLE_IOS_CLIENT_ID") };
 }

@@ -72,7 +72,7 @@ Set these where the app is hosted, never in this repository:
 - `DATABASE_URL`: the Postgres connection string.
 - `BETTER_AUTH_SECRET` (optional): a long random value that signs sessions. Without it the app derives one from `DATABASE_URL`.
 - `BETTER_AUTH_URL`: the app's own address, for example `https://app.example.com`.
-- Google sign-in (optional): `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google Cloud "Web application" OAuth client whose redirect URI is `<BETTER_AUTH_URL>/api/auth/callback/google`, plus `GOOGLE_IOS_CLIENT_ID` from an "iOS" OAuth client (bundle ID `com.fineservicesllc.pipelinehq`) for the iPhone app. The same iOS client ID goes in the GitHub repository variable `GOOGLE_IOS_CLIENT_ID`, which the TestFlight build needs.
+- Google sign-in (optional): `GOOGLE_SIGNIN_CLIENT_ID` and `GOOGLE_SIGNIN_CLIENT_SECRET` from a Google Cloud "Web application" OAuth client (separate from the Gmail and Calendar client in `GOOGLE_CLIENT_ID`) whose redirect URI is `<BETTER_AUTH_URL>/api/auth/callback/google`, plus `GOOGLE_IOS_CLIENT_ID` from an "iOS" OAuth client (bundle ID `com.fineservicesllc.pipelinehq`) for the iPhone app. The same iOS client ID goes in the GitHub repository variable `GOOGLE_IOS_CLIENT_ID`, which the TestFlight build needs.
 - Apple sign-in (optional): `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (the whole "Sign in with Apple" `.p8` key). The Services ID's return URL is `<BETTER_AUTH_URL>/api/auth/callback/apple`.
 - Google and Apple only sign in people who already have an account with the same email; they never create one.
 
