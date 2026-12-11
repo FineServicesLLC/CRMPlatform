@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { withKey } from "@/lib/api-respond";
 import { listLeads } from "@/lib/api-read";
 import { db } from "@/lib/db";
@@ -7,7 +8,9 @@ import { db } from "@/lib/db";
  * answers. Optional: ?since=2026-12-01 (or a full date and time) and
  * ?limit=1..200 (50 when left out). Read-only.
  */
-export function GET(request: Request) {
+export async function GET(request: Request) {
+  // Answered fresh for every call, never while the site is being built.
+  await connection();
   const params = new URL(request.url).searchParams;
   const rawSince = params.get("since");
   const since = rawSince ? new Date(rawSince) : null;
