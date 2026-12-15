@@ -19,22 +19,7 @@ export async function passwordSignIn(
   requestHeaders: Headers,
   jar: CookieJar,
 ): Promise<SignInResult> {
-  const base = process.env.BETTER_AUTH_URL;
-  if (!base) throw new Error("BETTER_AUTH_URL is not set");
-
-  const headers = new Headers({ "content-type": "application/json", origin: new URL(base).origin });
-  for (const name of ["x-forwarded-for", "user-agent"]) {
-    const value = requestHeaders.get(name);
-    if (value) headers.set(name, value);
-  }
-
-  const response = await auth().handler(
-    new Request(new URL("/api/auth/sign-in/email", base), {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
-    }),
-  );
+  const response = await authCall("/api/auth/sign-in/email", { email: email.trim().toLowerCase(), password }, requestHeaders);
   if (response.ok) {
     const setCookie = response.headers.get("set-cookie");
     if (!setCookie) throw new Error("Sign-in succeeded but no session was issued");
@@ -44,4 +29,43 @@ export async function passwordSignIn(
     return { ok: true };
   }
   return { ok: false, reason: response.status === 429 ? "throttled" : "invalid" };
+}
+
+/**
+ * Calls one of the login library's own endpoints the way a browser would, so
+ * its throttling of repeated attempts from one address applies.
+ */
+async function authCall(path: string, body: unknown, requestHeaders: Headers): Promise<Response> {
+  const base = process.env.BETTER_AUTH_URL;
+  if (!base) throw new Error("BETTER_AUTH_URL is not set");
+
+  const headers = new Headers({ "content-type": "application/json", origin: new URL(base).origin });
+  for (const name of ["x-forwarded-for", "user-agent"]) {
+    const value = requestHeaders.get(name);
+    if (value) headers.set(name, value);
+  }
+  return auth().handler(new Request(new URL(path, base), { method: "POST", headers, body: JSON.stringify(body) }));
+}
+
+export type ResetRequestResult = { ok: true } | { ok: false; reason: "throttled" };
+
+/**
+ * Emails a reset link when the address has a sign-in. The answer is the same
+ * whether or not it does, so the form can't be used to find accounts.
+ */
+export async function requestPasswordReset(email: string, requestHeaders: Headers): Promise<ResetRequestResult> {
+  const response = await authCall("/api/auth/request-password-reset", { email: email.trim().toLowerCase() }, requestHeaders);
+  if (response.status === 429) return { ok: false, reason: "throttled" };
+  return { ok: true };
+}
+
+export type ResetResult = { ok: true } | { ok: false; reason: "expired" | "throttled" | "rejected" };
+
+/** Sets a new password with the one-time token from the emailed link. */
+export async function resetPassword(token: string, newPassword: string, requestHeaders: Headers): Promise<ResetResult> {
+  const response = await authCall("/api/auth/reset-password", { token, newPassword }, requestHeaders);
+  if (response.ok) return { ok: true };
+  if (response.status === 429) return { ok: false, reason: "throttled" };
+  const body = (await response.json().catch(() => null)) as { code?: string } | null;
+  return { ok: false, reason: body?.code === "INVALID_TOKEN" ? "expired" : "rejected" };
 }
