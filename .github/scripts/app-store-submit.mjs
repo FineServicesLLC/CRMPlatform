@@ -11,7 +11,7 @@ const claims = b64({ iss: ASC_ISSUER_ID, iat: now, exp: now + 1200, aud: "appsto
 const sig = sign("sha256", Buffer.from(`${head}.${claims}`), { key: createPrivateKey(pem), dsaEncoding: "ieee-p1363" });
 const token = `${head}.${claims}.${sig.toString("base64url")}`;
 async function api(path, init = {}) {
-  const res = await fetch(`https://api.appstoreconnect.apple.com/v1${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" } });
+  const res = await fetch(path.startsWith("http") ? path : `https://api.appstoreconnect.apple.com/v1${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" } });
   const text = await res.text();
   if (!res.ok) throw new Error(`${init.method ?? "GET"} ${path.split("?")[0]}: ${res.status} ${(JSON.parse(text || "{}").errors ?? []).map((e) => `${e.code} ${e.detail ?? e.title}`).join("; ")}`);
   return text ? JSON.parse(text) : {};
@@ -19,6 +19,20 @@ async function api(path, init = {}) {
 const app = (await api(`/apps?filter[bundleId]=${BUNDLE_ID}`)).data[0];
 const version = (await api(`/apps/${app.id}/appStoreVersions?filter[appStoreState]=PREPARE_FOR_SUBMISSION&limit=1`)).data[0];
 if (!version) throw new Error("No version waiting to be submitted");
+// China mainland needs a security assessment and AI-content filing before any
+// review, so the app is offered everywhere except there (Mark's call, 2026-12-18).
+{
+  let next = `https://api.appstoreconnect.apple.com/v2/appAvailabilities/${app.id}/territoryAvailabilities?include=territory&limit=200`;
+  while (next) {
+    const page = await api(next);
+    const chn = page.data.find((t) => t.relationships?.territory?.data?.id === "CHN");
+    if (chn && chn.attributes.available) {
+      await api(`/territoryAvailabilities/${chn.id}`, { method: "PATCH", body: JSON.stringify({ data: { type: "territoryAvailabilities", id: chn.id, attributes: { available: false } } }) });
+      console.log("SUBMIT China mainland turned off");
+    }
+    next = page.links?.next;
+  }
+}
 let sub = (await api(`/reviewSubmissions?filter[app]=${app.id}&filter[state]=READY_FOR_REVIEW&limit=1`)).data[0];
 sub ??= (await api(`/reviewSubmissions`, { method: "POST", body: JSON.stringify({ data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app: { data: { type: "apps", id: app.id } } } } }) })).data;
 try {
