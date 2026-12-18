@@ -1,0 +1,24 @@
+name: App Store check
+# Read-only list of what App Store Connect still needs before review.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/app-store-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ask App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUNDLE_ID: com.fineservicesllc.pipelinehq
+        run: node .github/scripts/app-store-check.mjs
