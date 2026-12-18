@@ -87,10 +87,12 @@ await step("age rating (nothing objectionable)", async () => {
     let changed = false;
     for (const e of errors) {
       const key = (e.detail ?? "").match(/'([A-Za-z]+)'/g)?.map((m) => m.slice(1, -1)).find((k) => k in all) ?? e.source?.pointer?.split("/").pop();
-      if (!key || !(key in all)) continue;
+      if (!key) continue;
       if (/Expected a STRING/i.test(e.detail)) { all[key] = "NONE"; changed = true; }
       else if (/Expected a BOOLEAN/i.test(e.detail)) { all[key] = false; changed = true; }
-      else if (/not (a )?valid|is not|cannot be set/i.test(e.detail)) { delete all[key]; changed = true; }
+      else if (/cannot be set/i.test(e.detail)) { delete all[key]; changed = true; }
+      else if (/must provide/i.test(e.detail)) { all[key] = "NONE"; changed = true; }
+      else if (/not (a )?valid|is not/i.test(e.detail)) { if (all[key] === false) all[key] = "NONE"; else delete all[key]; changed = true; }
     }
     if (!changed) break;
   }
