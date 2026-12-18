@@ -71,29 +71,30 @@ await step("categories", () =>
 
 await step("age rating (nothing objectionable)", async () => {
   const decl = (await api(`/appInfos/${appInfo.id}/ageRatingDeclaration`)).data;
-  const open = Object.entries(decl.attributes).filter(([k, v]) => v === null && k !== "kidsAgeBand" && k !== "ageRatingOverride" && k !== "koreaAgeRatingOverride" && k !== "ageRatingOverrideV2");
-  // Try each answer shape once to learn which questions are yes/no and which are how-often.
-  const kinds = {};
-  for (const [key] of open) {
-    for (const answer of [false, "NONE"]) {
-      try {
-        await send("PATCH", `/ageRatingDeclarations/${decl.id}`, { type: "ageRatingDeclarations", id: decl.id, attributes: { [key]: answer } });
-        kinds[key] = answer;
-        break;
-      } catch (e) {
-        kinds[key] ??= [];
-        if (Array.isArray(kinds[key])) kinds[key].push(e.message.slice(0, 160));
-      }
+  const skip = new Set(["kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl"]);
+  const all = Object.fromEntries(Object.entries(decl.attributes).filter(([k, v]) => v === null && !skip.has(k)).map(([k]) => [k, false]));
+  // Apple says which questions want yes/no and which want how-often; adjust and retry.
+  let last = "";
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const res = await fetch(`https://api.appstoreconnect.apple.com/v1/ageRatingDeclarations/${decl.id}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ data: { type: "ageRatingDeclarations", id: decl.id, attributes: all } }),
+    });
+    if (res.ok) return `answered ${Object.keys(all).length} questions`;
+    const errors = (await res.json()).errors ?? [];
+    last = errors.map((e) => e.detail).join(" | ");
+    let changed = false;
+    for (const e of errors) {
+      const key = (e.detail ?? "").match(/'([A-Za-z]+)'/g)?.map((m) => m.slice(1, -1)).find((k) => k in all) ?? e.source?.pointer?.split("/").pop();
+      if (!key || !(key in all)) continue;
+      if (/Expected a STRING/i.test(e.detail)) { all[key] = "NONE"; changed = true; }
+      else if (/Expected a BOOLEAN/i.test(e.detail)) { all[key] = false; changed = true; }
+      else if (/not (a )?valid|is not/i.test(e.detail)) { delete all[key]; changed = true; }
     }
+    if (!changed) break;
   }
-  const all = Object.fromEntries(Object.keys(kinds).map((k) => [k, Array.isArray(kinds[k]) ? (/(gambling|lootBox|messaging|parental|ageAssurance|unrestricted|userGenerated|advertising|healthOrWellness|socialMedia|contests)/i.test(k) ? false : "NONE") : kinds[k]]));
-  try {
-    await send("PATCH", `/ageRatingDeclarations/${decl.id}`, { type: "ageRatingDeclarations", id: decl.id, attributes: all });
-    return "answered all at once";
-  } catch (e) {
-    const sample = Object.entries(kinds).filter(([, v]) => Array.isArray(v)).slice(0, 3).map(([k, v]) => `${k}: ${v.join(" | ")}`).join(" || ");
-    throw new Error(`${e.message.slice(0, 600)} || one-by-one: ${sample}`);
-  }
+  throw new Error(last.slice(0, 1500));
 });
 
 if (process.env.ONLY_AGE !== "1") await step("price: free", async () => {
