@@ -1,5 +1,6 @@
 name: App Store check
-# Read-only list of what App Store Connect still needs before review.
+# Fills the App Store listing from ios-app/store (never submits), then lists
+# what App Store Connect still needs before review. Prints no personal values.
 on:
   workflow_dispatch:
   push:
@@ -9,16 +10,19 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      BUNDLE_ID: com.fineservicesllc.pipelinehq
+      BUILD_NUMBER: "9"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Ask App Store Connect
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          BUNDLE_ID: com.fineservicesllc.pipelinehq
+      - name: Fill the listing
+        run: node .github/scripts/app-store-fill.mjs
+      - name: What is still missing
         run: node .github/scripts/app-store-check.mjs
