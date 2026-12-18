@@ -17,6 +17,7 @@ jobs:
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       BUNDLE_ID: com.fineservicesllc.pipelinehq
       BUILD_NUMBER: "9"
+      ONLY_AGE: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

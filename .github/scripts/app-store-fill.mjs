@@ -71,25 +71,32 @@ await step("categories", () =>
 
 await step("age rating (nothing objectionable)", async () => {
   const decl = (await api(`/appInfos/${appInfo.id}/ageRatingDeclaration`)).data;
-  const set = [];
-  const failed = [];
-  for (const [key, value] of Object.entries(decl.attributes)) {
-    if (value !== null) continue;
-    let done = false;
-    for (const answer of ["NONE", false]) {
+  const open = Object.entries(decl.attributes).filter(([k, v]) => v === null && k !== "kidsAgeBand" && k !== "ageRatingOverride" && k !== "koreaAgeRatingOverride" && k !== "ageRatingOverrideV2");
+  // Try each answer shape once to learn which questions are yes/no and which are how-often.
+  const kinds = {};
+  for (const [key] of open) {
+    for (const answer of [false, "NONE"]) {
       try {
         await send("PATCH", `/ageRatingDeclarations/${decl.id}`, { type: "ageRatingDeclarations", id: decl.id, attributes: { [key]: answer } });
-        set.push(`${key}=${answer}`);
-        done = true;
+        kinds[key] = answer;
         break;
-      } catch {}
+      } catch (e) {
+        kinds[key] ??= [];
+        if (Array.isArray(kinds[key])) kinds[key].push(e.message.slice(0, 160));
+      }
     }
-    if (!done) failed.push(key);
   }
-  return `set ${set.join(", ") || "nothing"}${failed.length ? `; could not set ${failed.join(", ")}` : ""}`;
+  const all = Object.fromEntries(Object.keys(kinds).map((k) => [k, Array.isArray(kinds[k]) ? (/(gambling|lootBox|messaging|parental|ageAssurance|unrestricted|userGenerated|advertising|healthOrWellness|socialMedia|contests)/i.test(k) ? false : "NONE") : kinds[k]]));
+  try {
+    await send("PATCH", `/ageRatingDeclarations/${decl.id}`, { type: "ageRatingDeclarations", id: decl.id, attributes: all });
+    return "answered all at once";
+  } catch (e) {
+    const sample = Object.entries(kinds).filter(([, v]) => Array.isArray(v)).slice(0, 3).map(([k, v]) => `${k}: ${v.join(" | ")}`).join(" || ");
+    throw new Error(`${e.message.slice(0, 600)} || one-by-one: ${sample}`);
+  }
 });
 
-await step("price: free", async () => {
+if (process.env.ONLY_AGE !== "1") await step("price: free", async () => {
   const points = await api(`/apps/${app.id}/appPricePoints?filter[territory]=USA&limit=200`);
   const free = points.data.find((p) => Number(p.attributes.customerPrice) === 0);
   await api(`/appPriceSchedules`, {
@@ -110,7 +117,7 @@ await step("price: free", async () => {
   });
 });
 
-await step("available in every country", async () => {
+if (process.env.ONLY_AGE !== "1") await step("available in every country", async () => {
   const territories = [];
   let next = `/territories?limit=200`;
   while (next) {
@@ -165,7 +172,7 @@ await step("review details", async () => {
   else await send("POST", `/appStoreReviewDetails`, { type: "appStoreReviewDetails", attributes, relationships: { appStoreVersion: { data: { type: "appStoreVersions", id: version.id } } } });
 });
 
-await step("screenshots (6.9 inch iPhone)", async () => {
+if (process.env.ONLY_AGE !== "1") await step("screenshots (6.9 inch iPhone)", async () => {
   const loc = (await api(`/appStoreVersions/${version.id}/appStoreVersionLocalizations`)).data.find((l) => l.attributes.locale === "en-US");
   const sets = (await api(`/appStoreVersionLocalizations/${loc.id}/appScreenshotSets?include=appScreenshots`)).data;
   let set = sets.find((s) => s.attributes.screenshotDisplayType === "APP_IPHONE_67");
