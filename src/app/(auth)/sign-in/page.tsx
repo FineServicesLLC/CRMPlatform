@@ -10,23 +10,28 @@ import { SocialSignIn } from "./social-sign-in";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default function SignInPage() {
+export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   return (
     <>
       <h1 className="mb-6 text-xl font-semibold">Sign in</h1>
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
-        <Gate />
+        <Gate searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function Gate() {
+async function Gate({ searchParams }: Pick<PageProps<"/sign-in">, "searchParams">) {
   await connection();
   if (await needsSetup()) redirect("/setup");
   if (await currentUser()) redirect("/dashboard");
   return (
     <div className="flex flex-col gap-5">
+      {(await searchParams).deleted ? (
+        <p role="status" className="rounded-md bg-surface px-3 py-2 text-sm">
+          Your account was deleted.
+        </p>
+      ) : null}
       <SocialSignIn options={socialSignInOptions()} />
       <SignInForm />
     </div>
