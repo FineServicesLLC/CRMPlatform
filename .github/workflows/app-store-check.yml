@@ -18,7 +18,7 @@ jobs:
       BUNDLE_ID: com.fineservicesllc.pipelinehq
       BUILD_NUMBER: "9"
       ONLY_AGE: "1"
-      SUBMIT: "1"
+      SUBMIT: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
