@@ -71,11 +71,11 @@ await step("categories", () =>
 
 await step("age rating (nothing objectionable)", async () => {
   const decl = (await api(`/appInfos/${appInfo.id}/ageRatingDeclaration`)).data;
-  const skip = new Set(["kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl"]);
+  const skip = new Set(["kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl", "gracRatingClassificationNumber"]);
   const all = Object.fromEntries(Object.entries(decl.attributes).filter(([k, v]) => v === null && !skip.has(k)).map(([k]) => [k, false]));
   // Apple says which questions want yes/no and which want how-often; adjust and retry.
   let last = "";
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     const res = await fetch(`https://api.appstoreconnect.apple.com/v1/ageRatingDeclarations/${decl.id}`, {
       method: "PATCH",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -90,7 +90,7 @@ await step("age rating (nothing objectionable)", async () => {
       if (!key || !(key in all)) continue;
       if (/Expected a STRING/i.test(e.detail)) { all[key] = "NONE"; changed = true; }
       else if (/Expected a BOOLEAN/i.test(e.detail)) { all[key] = false; changed = true; }
-      else if (/not (a )?valid|is not/i.test(e.detail)) { delete all[key]; changed = true; }
+      else if (/not (a )?valid|is not|cannot be set/i.test(e.detail)) { delete all[key]; changed = true; }
     }
     if (!changed) break;
   }
