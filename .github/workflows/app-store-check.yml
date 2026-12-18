@@ -18,6 +18,7 @@ jobs:
       BUNDLE_ID: com.fineservicesllc.pipelinehq
       BUILD_NUMBER: "9"
       ONLY_AGE: "1"
+      SUBMIT: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,5 +26,8 @@ jobs:
           node-version: 22
       - name: Fill the listing
         run: node .github/scripts/app-store-fill.mjs
+      - name: Submit for review
+        if: env.SUBMIT == '1'
+        run: node .github/scripts/app-store-submit.mjs
       - name: What is still missing
         run: node .github/scripts/app-store-check.mjs
