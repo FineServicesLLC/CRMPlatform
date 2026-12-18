@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -17,6 +18,12 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
         <Gate searchParams={searchParams} />
       </Suspense>
+      <p className="mt-6 text-center text-sm text-muted">
+        New to Pipeline HQ?{" "}
+        <Link href="/sign-up" className="font-medium text-accent">
+          Start free trial
+        </Link>
+      </p>
     </>
   );
 }
