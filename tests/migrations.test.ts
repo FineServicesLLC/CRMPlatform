@@ -42,6 +42,7 @@ describe("migrations", () => {
       "20261211030000_starter_pipeline.sql",
       "20261212000000_site_pages.sql",
       "20261218000000_delete_business_events.sql",
+      "20261222000000_light_default.sql",
     ]);
   });
 
