@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { APP_NAME } from "@/lib/brand";
+import { BAR_COLOR } from "@/lib/theme";
 
 /**
  * Lets a phone add the site to its home screen and open it full screen, like
@@ -13,8 +14,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#0a0a0a",
-    theme_color: "#16191d",
+    background_color: BAR_COLOR.light.phone,
+    theme_color: BAR_COLOR.light.phone,
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },

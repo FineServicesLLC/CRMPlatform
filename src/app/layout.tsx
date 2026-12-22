@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { APP_NAME } from "@/lib/brand";
+import { BAR_COLOR, THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
   applicationName: APP_NAME,
   description: "Leads, conversations, pipeline and automation in one place.",
   // On an iPhone, "Add to Home Screen" opens the site full screen like an app.
-  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black" },
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 
@@ -18,14 +19,10 @@ export const viewport: Viewport = {
   // Lets the page reach under the notch and home bar; padding keeps content clear of them.
   viewportFit: "cover",
   themeColor: [
-    { media: "(min-width: 48rem)", color: "#0b0d10" },
-    { color: "#08090b" },
+    { media: "(min-width: 48rem)", color: BAR_COLOR.light.wide },
+    { color: BAR_COLOR.light.phone },
   ],
 };
-
-// Runs before the first paint so nobody sees a flash of the wrong look. Dark
-// (Midnight) is the default; light only applies once someone picks it. The choice is remembered on the device and kept on their account.
-const THEME_SCRIPT = `var t="dark";try{t=localStorage.getItem("theme")||"dark"}catch(e){}if(t==="dark")document.documentElement.dataset.theme="dark"`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
