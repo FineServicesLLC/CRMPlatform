@@ -39,14 +39,8 @@ describe("deleting your own account", () => {
   it("never deletes the site owner", async () => {
     const plan = await removal.planAccountDeletion(appDb.db(), owner.userId);
     expect(plan.blocked).toMatch(/site owner/);
-    await expect(removal.deleteAccount(appDb.db(), owner.userId, "DELETE")).rejects.toThrow(/site owner/);
+    await expect(removal.deleteAccount(appDb.db(), owner.userId)).rejects.toThrow(/site owner/);
     expect(await count("select count(*)::int n from auth.users where id = $1", [owner.userId])).toBe(1);
-  });
-
-  it("needs the word DELETE typed", async () => {
-    const id = await newUser("typo@example.test");
-    await accounts.giveOwnBusiness({ id, email: "typo@example.test" });
-    await expect(removal.deleteAccount(appDb.db(), id, "delet")).rejects.toThrow(/Type DELETE/);
   });
 
   it("deletes a business nobody else is in, with everything in it", async () => {
@@ -60,7 +54,7 @@ describe("deleting your own account", () => {
 
     const revoked: string[] = [];
     const env = { APPLE_SERVICES_ID: "svc", APPLE_TEAM_ID: "team", APPLE_KEY_ID: "key", APPLE_PRIVATE_KEY: "x" };
-    const result = await removal.deleteAccount(appDb.db(), demo.userId, " delete ", { env, revoke: async (t) => void revoked.push(t) });
+    const result = await removal.deleteAccount(appDb.db(), demo.userId, { env, revoke: async (t) => void revoked.push(t) });
 
     expect(result.deleted).toHaveLength(1);
     expect(revoked).toEqual(["r-token"]);
@@ -80,14 +74,14 @@ describe("deleting your own account", () => {
     await db.admin.query("insert into public.users (id, email) values ($1, 'crew@example.test') on conflict do nothing", [crew]);
     await db.admin.query("insert into location_users (location_id, user_id, role) values ($1, $2, 'user')", [loc, crew]);
 
-    await expect(removal.deleteAccount(appDb.db(), admin, "DELETE")).rejects.toThrow(/only admin/);
+    await expect(removal.deleteAccount(appDb.db(), admin)).rejects.toThrow(/only admin/);
 
-    await removal.deleteAccount(appDb.db(), crew, "DELETE");
+    await removal.deleteAccount(appDb.db(), crew);
     expect(await count("select count(*)::int n from auth.users where id = $1", [crew])).toBe(0);
     expect(await count("select count(*)::int n from locations where id = $1", [loc])).toBe(1);
 
     // Alone again, the admin can now delete, and the business goes with them.
-    await removal.deleteAccount(appDb.db(), admin, "DELETE");
+    await removal.deleteAccount(appDb.db(), admin);
     expect(await count("select count(*)::int n from locations where id = $1", [loc])).toBe(0);
   });
 });
