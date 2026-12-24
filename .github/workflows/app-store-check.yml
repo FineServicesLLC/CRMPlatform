@@ -19,6 +19,7 @@ jobs:
       BUILD_NUMBER: "10"
       ONLY_AGE: "1"
       SCREENSHOTS: "0"
+      FILL: "0"
       SUBMIT: "0"
     steps:
       - uses: actions/checkout@v4
@@ -26,9 +27,15 @@ jobs:
         with:
           node-version: 22
       - name: Fill the listing
+        if: env.FILL == '1'
         run: node .github/scripts/app-store-fill.mjs
       - name: Submit for review
         if: env.SUBMIT == '1'
         run: node .github/scripts/app-store-submit.mjs
       - name: What is still missing
         run: node .github/scripts/app-store-check.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-icon
+          path: build-icon.png
+          if-no-files-found: ignore
