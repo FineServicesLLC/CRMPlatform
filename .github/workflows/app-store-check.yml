@@ -34,8 +34,3 @@ jobs:
         run: node .github/scripts/app-store-submit.mjs
       - name: What is still missing
         run: node .github/scripts/app-store-check.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: build-icon
-          path: build-icon.png
-          if-no-files-found: ignore

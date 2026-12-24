@@ -2,7 +2,6 @@
 // submitted for review. The repo is public, so it prints only states and
 // filled/missing flags, never the text, contacts or sign-in details themselves.
 import { createPrivateKey, sign } from "node:crypto";
-import { writeFileSync } from "node:fs";
 
 const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, BUNDLE_ID } = process.env;
 const body64 = ASC_KEY_P8.replace(/\\n/g, "\n").replace(/-----(BEGIN|END)[^-]*-----/g, "").replace(/\s+/g, "");
@@ -60,10 +59,10 @@ const builds = await api(`/builds?filter[app]=${app.id}&sort=-uploadedDate&limit
 out("newest builds", (builds.data ?? []).map((b) => `${b.attributes.version} ${b.attributes.processingState} expired=${b.attributes.expired}`));
 const subs = await api(`/reviewSubmissions?filter[app]=${app.id}&limit=5`);
 out("review submissions", subs.error ?? (subs.data ?? []).map((s) => `${s.attributes.state} ${s.attributes.submittedDate ?? ""}`));
-// The icon Apple read out of the newest build, saved so it can be looked at.
+// The icon Apple read out of the newest build, printed small so it can be looked at.
 const icon = builds.data?.[0]?.attributes.iconAssetToken;
 if (icon) {
-  const res = await fetch(icon.templateUrl.replace("{w}", "512").replace("{h}", "512").replace("{f}", "png"));
-  if (res.ok) writeFileSync("build-icon.png", Buffer.from(await res.arrayBuffer()));
+  const res = await fetch(icon.templateUrl.replace("{w}", "120").replace("{h}", "120").replace("{f}", "png"));
+  if (res.ok) console.log(`ICON ${Buffer.from(await res.arrayBuffer()).toString("base64")}`);
   out("newest build icon", `${builds.data[0].attributes.version} ${res.status}`);
 }
