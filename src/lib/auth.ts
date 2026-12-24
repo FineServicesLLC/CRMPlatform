@@ -3,6 +3,7 @@ import { nextCookies } from "better-auth/next-js";
 import { createHmac } from "node:crypto";
 import { Pool } from "pg";
 import { giveOwnBusiness } from "./accounts";
+import { sendResetEmail } from "./password-reset";
 import { socialProviders } from "./social-sign-in";
 
 /**
@@ -61,6 +62,14 @@ function build() {
       enabled: true,
       disableSignUp: true,
       minPasswordLength: MIN_PASSWORD_LENGTH,
+      // "Forgot password": a one-time link, good for an hour, emailed through
+      // the site owner's connected email (see password-reset.ts).
+      resetPasswordTokenExpiresIn: 60 * 60,
+      sendResetPassword: async ({ user, token }) => {
+        await sendResetEmail(user.email, token);
+      },
+      // A new password signs out every other device.
+      revokeSessionsOnPasswordReset: true,
     },
     socialProviders: socialProviders(),
     // Only Google and Apple create sign-ins through Better Auth (email sign-up

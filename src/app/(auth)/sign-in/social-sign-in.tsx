@@ -149,9 +149,13 @@ async function signInInApp(provider: Provider, googleIosClientId: string | undef
 export function SocialSignIn({
   options,
   dividerLabel = "or use your email",
+  verb = "Sign in",
 }: {
   options: SocialSignInOptions;
-  dividerLabel?: string;
+  /** The line under the buttons. Null leaves it out, for screens with no email form. */
+  dividerLabel?: string | null;
+  /** How the buttons start: "Sign in with Apple", "Continue with Apple". */
+  verb?: string;
 }) {
   const mode = useSyncExternalStore(noSubscription, currentMode, () => "web" as Mode);
   const returnedError = socialErrorMessage(useSearchParams().get("error"));
@@ -183,7 +187,7 @@ export function SocialSignIn({
           className="flex h-11 items-center justify-center gap-2 rounded-md bg-foreground px-4 text-[15px] font-semibold text-background transition-transform active:scale-[0.98] disabled:opacity-60"
         >
           <AppleLogo />
-          {busy === "apple" ? "Opening Apple…" : "Sign in with Apple"}
+          {busy === "apple" ? "Opening Apple…" : `${verb} with Apple`}
         </button>
       ) : null}
       {showGoogle ? (
@@ -194,7 +198,7 @@ export function SocialSignIn({
           className="flex h-11 items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 text-[15px] font-semibold text-foreground transition-transform active:scale-[0.98] disabled:opacity-60"
         >
           <GoogleLogo />
-          {busy === "google" ? "Opening Google…" : "Sign in with Google"}
+          {busy === "google" ? "Opening Google…" : `${verb} with Google`}
         </button>
       ) : null}
       {shown ? (
@@ -202,11 +206,13 @@ export function SocialSignIn({
           {shown}
         </p>
       ) : null}
-      <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
-        <span className="h-px flex-1 bg-line" />
-        {dividerLabel}
-        <span className="h-px flex-1 bg-line" />
-      </div>
+      {dividerLabel ? (
+        <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
+          <span className="h-px flex-1 bg-line" />
+          {dividerLabel}
+          <span className="h-px flex-1 bg-line" />
+        </div>
+      ) : null}
     </div>
   );
 }
