@@ -10,7 +10,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -18,8 +18,8 @@ jobs:
       BUNDLE_ID: com.fineservicesllc.pipelinehq
       BUILD_NUMBER: "10"
       ONLY_AGE: "1"
-      SCREENSHOTS: "1"
-      SUBMIT: "0"
+      SCREENSHOTS: "0"
+      SUBMIT: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

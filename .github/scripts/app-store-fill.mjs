@@ -31,6 +31,7 @@ async function step(name, run) {
     console.log(`OK   ${name}${note ? `: ${note}` : ""}`);
   } catch (e) {
     console.log(`FAIL ${name}: ${e.message.slice(0, 500)}`);
+    process.exitCode = 1; // stops the submit step
   }
 }
 
@@ -161,7 +162,12 @@ if (process.env.ONLY_AGE !== "1") await step("available in every country", async
 });
 
 await step(`attach build ${BUILD_NUMBER}`, async () => {
-  const build = (await api(`/builds?filter[app]=${app.id}&filter[version]=${BUILD_NUMBER}&filter[processingState]=VALID`)).data[0];
+  // Apple takes a few minutes to process a fresh upload. Our token lasts 20.
+  let build;
+  for (let tries = 0; !build && tries < 45; tries++) {
+    if (tries) await new Promise((r) => setTimeout(r, 20_000));
+    build = (await api(`/builds?filter[app]=${app.id}&filter[version]=${BUILD_NUMBER}&filter[processingState]=VALID`)).data[0];
+  }
   if (!build) throw new Error("build not found or not processed");
   if (build.attributes.usesNonExemptEncryption === null) {
     await send("PATCH", `/builds/${build.id}`, { type: "builds", id: build.id, attributes: { usesNonExemptEncryption: false } });
