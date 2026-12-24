@@ -7,7 +7,7 @@ export function PublicHeader() {
   return (
     <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 pb-2 pt-[calc(env(safe-area-inset-top)+1rem)] md:px-8">
       <Link href="/" className="flex items-center gap-2.5 text-[17px] font-semibold tracking-tight">
-        <Image src="/icons/icon-192.png" alt="" width={32} height={32} className="rounded-lg" priority />
+        <Image src="/icons/icon-192.png" alt="" width={32} height={32} className="rounded-md" priority />
         {APP_NAME}
       </Link>
       <nav className="flex items-center gap-1 text-sm font-medium">

@@ -21,7 +21,7 @@ export default function SignInPage() {
       <p className="mt-6 text-center text-sm text-muted">
         New to Pipeline HQ?{" "}
         <Link href="/sign-up" className="font-medium text-accent">
-          Start free trial
+          Create an account
         </Link>
       </p>
     </>
