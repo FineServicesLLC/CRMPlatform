@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-
-export type Theme = "light" | "dark";
+import { BAR_COLOR, THEME_KEY, matchStatusBar, type Theme } from "@/lib/theme";
 
 const apply = (theme: Theme) => {
   if (theme === "dark") document.documentElement.dataset.theme = "dark";
   else delete document.documentElement.dataset.theme;
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    meta.content = meta.media ? BAR_COLOR[theme].wide : BAR_COLOR[theme].phone;
+  }
+  matchStatusBar(theme);
   try {
-    localStorage.setItem("theme", theme);
+    localStorage.setItem(THEME_KEY, theme);
   } catch {
     // Private windows may refuse storage; the account's choice still applies.
   }

@@ -2,7 +2,7 @@
   "appId": "com.fineservicesllc.pipelinehq",
   "appName": "Pipeline HQ",
   "webDir": "www",
-  "backgroundColor": "#0a0a0a",
+  "backgroundColor": "#f2f2f7",
   "server": {
     "url": "https://fineservices-crm.netlify.app",
     "allowNavigation": [
