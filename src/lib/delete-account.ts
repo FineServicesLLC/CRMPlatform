@@ -19,10 +19,6 @@ import { appleClientSecret, appleSettings, type AppleSettings } from "./social-s
 
 export class DeleteAccountError extends Error {}
 
-import { CONFIRM_WORD } from "./delete-account-shared";
-
-export { CONFIRM_WORD };
-
 export type DeletePlan = {
   /** Businesses that will be deleted because nobody else is in them. */
   deletes: string[];
@@ -89,15 +85,13 @@ export const revokeWithApple: Revoker = async (token, settings) => {
 
 /**
  * Deletes the person's sign-in, their own businesses, and their place in any
- * shared one. `confirm` must be the word DELETE, typed by them.
+ * shared one. The screen asks them to confirm before this is called.
  */
 export async function deleteAccount(
   db: Db,
   userId: string,
-  confirm: string,
   options: { revoke?: Revoker; env?: Record<string, string | undefined> } = {},
 ): Promise<{ deleted: string[] }> {
-  if (confirm.trim().toUpperCase() !== CONFIRM_WORD) throw new DeleteAccountError(`Type ${CONFIRM_WORD} to confirm.`);
   const plan = await planAccountDeletion(db, userId);
   if (plan.blocked) throw new DeleteAccountError(plan.blocked);
 

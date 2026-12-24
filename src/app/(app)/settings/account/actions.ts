@@ -8,11 +8,10 @@ import { requireUser } from "@/lib/session";
 
 export type DeleteAccountState = { error?: string };
 
-export async function deleteAccountAction(_previous: DeleteAccountState, form: FormData): Promise<DeleteAccountState> {
+export async function deleteAccountAction(): Promise<DeleteAccountState> {
   const user = await requireUser();
-  const confirm = form.get("confirm");
   try {
-    await deleteAccount(db(), user.userId, typeof confirm === "string" ? confirm : "");
+    await deleteAccount(db(), user.userId);
   } catch (error) {
     if (error instanceof DeleteAccountError) return { error: error.message };
     throw error;
