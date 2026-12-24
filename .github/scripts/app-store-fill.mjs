@@ -35,8 +35,18 @@ async function step(name, run) {
 }
 
 const app = (await api(`/apps?filter[bundleId]=${BUNDLE_ID}`)).data[0];
-const version = (await api(`/apps/${app.id}/appStoreVersions?filter[appStoreState]=PREPARE_FOR_SUBMISSION,DEVELOPER_REJECTED,REJECTED,METADATA_REJECTED&limit=1`)).data[0];
-if (!version) throw new Error("No version is being prepared");
+const EDITABLE = "PREPARE_FOR_SUBMISSION,DEVELOPER_REJECTED,REJECTED,METADATA_REJECTED";
+let version = (await api(`/apps/${app.id}/appStoreVersions?filter[appStoreState]=${EDITABLE}&limit=1`)).data[0];
+if (!version) {
+  // The last version is live: open the next one. It goes live by itself once approved.
+  version = (await send("POST", `/appStoreVersions`, {
+    type: "appStoreVersions",
+    attributes: { platform: "IOS", versionString: listing.versionString, releaseType: "AFTER_APPROVAL" },
+    relationships: { app: { data: { type: "apps", id: app.id } } },
+  })).data;
+  console.log(`OK   opened version ${listing.versionString}`);
+}
+if (version.attributes.versionString !== listing.versionString) throw new Error(`The version being prepared is ${version.attributes.versionString}, not ${listing.versionString}`);
 const appInfo = (await api(`/apps/${app.id}/appInfos`)).data.find((i) => (i.attributes.appStoreState ?? i.attributes.state) !== "READY_FOR_SALE") ?? (await api(`/apps/${app.id}/appInfos`)).data[0];
 
 await step("copyright", () =>
@@ -49,7 +59,7 @@ await step("content rights", () =>
 
 await step("version text", async () => {
   const loc = (await api(`/appStoreVersions/${version.id}/appStoreVersionLocalizations`)).data.find((l) => l.attributes.locale === "en-US");
-  const attributes = { description: listing.description, keywords: listing.keywords, supportUrl: listing.supportUrl, promotionalText: listing.promotionalText };
+  const attributes = { description: listing.description, keywords: listing.keywords, supportUrl: listing.supportUrl, promotionalText: listing.promotionalText, whatsNew: listing.whatsNew };
   await send("PATCH", `/appStoreVersionLocalizations/${loc.id}`, { type: "appStoreVersionLocalizations", id: loc.id, attributes });
 });
 
@@ -175,7 +185,7 @@ await step("review details", async () => {
   else await send("POST", `/appStoreReviewDetails`, { type: "appStoreReviewDetails", attributes, relationships: { appStoreVersion: { data: { type: "appStoreVersions", id: version.id } } } });
 });
 
-if (process.env.ONLY_AGE !== "1") await step("screenshots (6.9 inch iPhone)", async () => {
+if (process.env.SCREENSHOTS === "1") await step("screenshots (6.9 inch iPhone)", async () => {
   const loc = (await api(`/appStoreVersions/${version.id}/appStoreVersionLocalizations`)).data.find((l) => l.attributes.locale === "en-US");
   const sets = (await api(`/appStoreVersionLocalizations/${loc.id}/appScreenshotSets?include=appScreenshots`)).data;
   let set = sets.find((s) => s.attributes.screenshotDisplayType === "APP_IPHONE_67");
