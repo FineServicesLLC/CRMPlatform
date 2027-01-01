@@ -2,9 +2,12 @@
 
 import { refresh } from "next/cache";
 import { db } from "@/lib/db";
-import { choosePage, saveApp, setLeadStage } from "@/lib/facebook-connect";
+import { choosePage, saveApp, setLeadStage, siteBase } from "@/lib/facebook-connect";
 import { FacebookError, refreshAnswers, removeConnection, retryPending, type Fetcher } from "@/lib/facebook-leads";
+import { saveLeadAlerts, sendTestAlert } from "@/lib/lead-alerts";
+import { sendersFor } from "@/lib/message-services";
 import { requireUser } from "@/lib/session";
+import { kickLeadAlerts } from "@/lib/workflow-kick";
 
 export type FacebookFormState = { error?: string; saved?: boolean };
 
@@ -61,5 +64,14 @@ export async function retryLeadsAction(): Promise<void> {
   if (user.role !== "admin") return;
   await retryPending(db(), graph, user.locationId);
   await refreshAnswers(db(), graph, user.locationId, true);
+  kickLeadAlerts();
   refresh();
+}
+
+/** Saves where new-lead alerts go; the second button also sends a test there. */
+export async function leadAlertsAction(_previous: FacebookFormState, form: FormData): Promise<FacebookFormState> {
+  return attempt(async (actor) => {
+    await saveLeadAlerts(db(), actor, { phone: text(form, "alertPhone"), email: text(form, "alertEmail") });
+    if (text(form, "test")) await sendTestAlert(db(), actor, (locationId) => sendersFor(db(), locationId), siteBase());
+  });
 }

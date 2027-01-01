@@ -2,7 +2,7 @@
 
 import { useActionState, useTransition, type FormEvent } from "react";
 import { Field } from "@/components/field";
-import { choosePageAction, saveAppAction, setLeadStageAction, type FacebookFormState } from "./actions";
+import { choosePageAction, leadAlertsAction, saveAppAction, setLeadStageAction, type FacebookFormState } from "./actions";
 
 type Action = (previous: FacebookFormState, form: FormData) => Promise<FacebookFormState>;
 
@@ -12,7 +12,8 @@ function useKeptForm(action: Action) {
   const [, startTransition] = useTransition();
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    // Passing the button pressed lets one form have two ("Save" and "Save and send a test").
+    const data = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
     startTransition(() => run(data));
   };
   return { state, pending, onSubmit };
@@ -107,6 +108,26 @@ export function StageForm({ stage, stages }: { stage: string; stages: { value: s
           {pending ? "Saving…" : "Save"}
         </button>
         <Outcome state={state} saved="Saved." />
+      </div>
+    </form>
+  );
+}
+
+/** Who is told when a lead lands. Goes to the business, never to the lead. */
+export function AlertsForm({ phone, email }: { phone: string; email: string }) {
+  const { state, pending, onSubmit } = useKeptForm(leadAlertsAction);
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <Field label="Text this phone" name="alertPhone" type="tel" defaultValue={phone} autoComplete="off" hint="Needs Quo connected under Texting and email. Each text uses your Quo credits." />
+      <Field label="Email this address" name="alertEmail" type="email" defaultValue={email} autoComplete="off" hint="Free. Goes out from your connected mailbox." />
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={pending} className={secondary}>
+          {pending ? "Working…" : "Save"}
+        </button>
+        <button type="submit" name="test" value="1" disabled={pending} className={secondary}>
+          Save and send a test
+        </button>
+        <Outcome state={state} saved="Done." />
       </div>
     </form>
   );

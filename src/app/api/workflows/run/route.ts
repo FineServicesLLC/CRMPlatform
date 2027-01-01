@@ -1,8 +1,11 @@
 import { runDueCampaigns } from "@/lib/campaigns";
 import { db } from "@/lib/db";
-import { refreshAnswers } from "@/lib/facebook-leads";
+import { siteBase } from "@/lib/facebook-connect";
+import { refreshAnswers, retryPending } from "@/lib/facebook-leads";
 import { refreshStaleProfiles } from "@/lib/google-profile";
+import { sendDueLeadAlerts } from "@/lib/lead-alerts";
 import { appKeys } from "@/lib/mailboxes";
+import { sendersFor } from "@/lib/message-services";
 import { runDueWorkflows } from "@/lib/workflows";
 
 /**
@@ -26,5 +29,9 @@ export async function POST() {
   } catch (error) {
     if (!(error instanceof Error && /timeout|aborted|fetch failed/i.test(error.message))) throw error;
   }
+  // A lead Facebook would not hand over the first time is asked for again, and
+  // any lead the owner has not been told about yet is sent to them.
+  await retryPending(db(), (url, init) => fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(8000) }), null, 5);
+  await sendDueLeadAlerts(db(), (locationId) => sendersFor(db(), locationId), siteBase());
   return Response.json({ handled, sent }, { headers: { "cache-control": "no-store" } });
 }

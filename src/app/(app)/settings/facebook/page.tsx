@@ -5,11 +5,13 @@ import { db } from "@/lib/db";
 import { getApp, redirectUri, siteBase } from "@/lib/facebook-connect";
 import { getConnection, listLeads, verifyToken } from "@/lib/facebook-leads";
 import { formatDateTime } from "@/lib/format";
+import { formatPhone } from "@/lib/contacts";
+import { getLeadAlerts } from "@/lib/lead-alerts";
 import { listPipelines } from "@/lib/opportunities";
 import { requireUser } from "@/lib/session";
 import { SettingsHeader } from "../settings-header";
 import { removeConnectionAction, retryLeadsAction } from "./actions";
-import { AppForm, PagePicker, StageForm } from "./forms";
+import { AlertsForm, AppForm, PagePicker, StageForm } from "./forms";
 
 export const metadata: Metadata = { title: "Facebook leads" };
 
@@ -36,11 +38,12 @@ async function Facebook({ searchParams }: Pick<PageProps<"/settings/facebook">, 
   const actor = { userId: user.userId, locationId: user.locationId };
   const params = await searchParams;
   const outcome = first(params.fb);
-  const [app, connection, pipelines, leads] = await Promise.all([
+  const [app, connection, pipelines, leads, alerts] = await Promise.all([
     getApp(db(), actor),
     getConnection(db(), actor),
     listPipelines(db(), actor),
     listLeads(db(), actor),
+    getLeadAlerts(db(), actor),
   ]);
   const stages = pipelines.flatMap((pipeline) =>
     pipeline.stages.map((stage) => ({ value: `${pipeline.id}:${stage.id}`, label: `${pipeline.name}: ${stage.name}` })),
@@ -110,6 +113,20 @@ async function Facebook({ searchParams }: Pick<PageProps<"/settings/facebook">, 
       </section>
 
       <div className="flex flex-col gap-4">
+        <section className="rounded-lg border border-line bg-background p-5">
+          <h2 className="text-base font-semibold">Alert me about new leads</h2>
+          <p className="mb-4 mt-1 text-sm text-muted">
+            Sent to you the moment a Facebook lead lands, with their name, number and answers. Customers never get these.
+          </p>
+          <AlertsForm phone={formatPhone(alerts?.phone ?? null)} email={alerts?.email ?? ""} />
+          {alerts?.lastError ? (
+            <p role="alert" className="mt-3 text-sm text-danger">
+              Last alert had a problem. {alerts.lastError}
+            </p>
+          ) : null}
+          {alerts?.lastSentAt ? <p className="mt-3 text-xs text-muted">Last alert sent {formatDateTime(alerts.lastSentAt, user.timezone)}</p> : null}
+        </section>
+
         {app?.platform ? null : (
           <details className="rounded-lg border border-line bg-background p-5" open={!app}>
             <summary className="cursor-pointer text-sm font-semibold">Site owner setup (one time, not for customers)</summary>
