@@ -34,6 +34,7 @@ export default function AppPrivacyPage() {
           What you put into Pipeline HQ: your customers and leads, notes, tasks, appointments, messages, photos and files, invoices
           and quotes.
         </li>
+        <li>If you turn on lead notifications: the address Apple gives the app on your iPhone, deleted when you turn them off or sign out.</li>
         <li>Basic sign-in records (when you signed in and from which device type) to keep your account secure.</li>
       </ul>
 

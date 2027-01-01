@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { PushError, type PushNote } from "../src/lib/apple-push";
 import type { Senders } from "../src/lib/conversations";
 import { createDb, type Db } from "../src/lib/db";
 import { mapLead, type LeadDetails } from "../src/lib/facebook-leads";
 import { getLeadAlerts, leadMessage, saveLeadAlerts, sendDueLeadAlerts, sendTestAlert } from "../src/lib/lead-alerts";
+import { addDevice, getPushStatus, removeDevice, sendTestPush } from "../src/lib/push-devices";
 import { createTestDb, seed, type Seed, type TestDb } from "./helpers/db";
 
 const SITE = "https://crm.example.test";
@@ -60,6 +62,7 @@ beforeEach(async () => {
   sent = [];
   await testDb.admin.query("delete from facebook_leads");
   await testDb.admin.query("delete from lead_alerts");
+  await testDb.admin.query("delete from push_devices");
 });
 
 describe("what an alert says", () => {
@@ -137,5 +140,92 @@ describe("settings", () => {
     await saveLeadAlerts(db, owner, { phone: "7735550199", email: "owner@example.test" });
     expect(await sendTestAlert(db, owner, using(both), SITE)).toBe("Text and Email");
     await expect(sendTestAlert(db, owner, using({ Email: sender("Email") }), SITE)).rejects.toThrow("Email sent. Text: texting is not connected");
+  });
+});
+
+describe("iPhone notifications", () => {
+  const phone = "ab".repeat(32);
+  const none = using({});
+  let pushed: { token: string; note: PushNote }[] = [];
+  const push = async (token: string, note: PushNote) => void pushed.push({ token, note });
+  const session = async (userId: string) =>
+    (
+      await testDb.admin.query(
+        `insert into auth.sessions ("expiresAt", token, "updatedAt", "userId") values (now() + interval '1 day', gen_random_uuid()::text, now(), $1) returning id`,
+        [userId],
+      )
+    ).rows[0].id as string;
+  const count = async () => (await testDb.admin.query("select count(*)::int as n from push_devices")).rows[0].n as number;
+  beforeEach(() => {
+    pushed = [];
+  });
+
+  it("tells the phone once, with the lead's details and page, and no text or email set up", async () => {
+    await addDevice(db, owner, await session(ids.owner), phone.toUpperCase());
+    const id = await lead();
+    expect(await sendDueLeadAlerts(db, none, SITE, push)).toBe(1);
+    expect(await sendDueLeadAlerts(db, none, SITE, push)).toBe(0);
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]).toMatchObject({ token: phone, note: { id, title: "New lead: Ada King", path: expect.stringMatching(/^\/contacts\/[0-9a-f-]{36}$/) } });
+    expect(pushed[0].note.body).toBe("(312) 555-0100\nChicago\nBudget range: $2,000 \u2013 $3,500");
+    expect((await getPushStatus(db, owner)).lastSentAt).toBeInstanceOf(Date);
+  });
+
+  it("goes out alongside the email, even when the mailbox is broken", async () => {
+    await saveLeadAlerts(db, owner, { phone: "", email: "owner@example.test" });
+    await addDevice(db, owner, await session(ids.owner), phone);
+    await lead();
+    const broken = async () => {
+      throw new Error("mailbox broken");
+    };
+    expect(await sendDueLeadAlerts(db, broken, SITE, push)).toBe(1);
+    expect(pushed).toHaveLength(1);
+    expect((await getLeadAlerts(db, owner))?.lastError).toContain("mailbox broken");
+  });
+
+  it("does not push old leads, other businesses' leads, or to someone no longer an admin", async () => {
+    await addDevice(db, owner, await session(ids.owner), phone);
+    await lead("1 hour");
+    await lead("0 seconds", ids.locationB);
+    expect(await sendDueLeadAlerts(db, none, SITE, push)).toBe(0);
+    await testDb.admin.query("update location_users set role = 'user' where user_id = $1", [ids.owner]);
+    await lead();
+    expect(await sendDueLeadAlerts(db, none, SITE, push)).toBe(0);
+    await testDb.admin.query("update location_users set role = 'admin' where user_id = $1", [ids.owner]);
+    expect(pushed).toEqual([]);
+  });
+
+  it("forgets a phone that removed the app, and keeps one Apple could not reach", async () => {
+    await addDevice(db, owner, await session(ids.owner), phone);
+    await lead();
+    const fail = (gone: boolean) => async () => {
+      throw new PushError("nope", gone);
+    };
+    expect(await sendDueLeadAlerts(db, none, SITE, fail(false))).toBe(0);
+    expect((await getPushStatus(db, owner)).lastError).toBe("nope");
+    await expect(sendTestPush(db, owner, fail(true))).rejects.toThrow("nope");
+    expect(await count()).toBe(0);
+  });
+
+  it("stops when the person signs out or turns it off", async () => {
+    const signedIn = await session(ids.owner);
+    await addDevice(db, owner, signedIn, phone);
+    await testDb.admin.query("delete from auth.sessions where id = $1", [signedIn]);
+    expect(await count()).toBe(0);
+    await addDevice(db, owner, await session(ids.owner), phone);
+    await removeDevice(db, { userId: ids.outsider, locationId: ids.locationB }, phone);
+    expect(await count()).toBe(1);
+    await removeDevice(db, owner, phone);
+    expect(await count()).toBe(0);
+  });
+
+  it("is for admins, needs a real address, and the test goes only to your own phones", async () => {
+    await expect(addDevice(db, { userId: ids.rep, locationId: ids.locationA }, await session(ids.rep), phone)).rejects.toThrow("Only an admin");
+    await expect(addDevice(db, owner, await session(ids.owner), "not a phone")).rejects.toThrow("usable address");
+    await expect(sendTestPush(db, owner, push)).rejects.toThrow("Turn on alerts");
+    await addDevice(db, owner, await session(ids.owner), phone);
+    await addDevice(db, { userId: ids.outsider, locationId: ids.locationB }, await session(ids.outsider), "cd".repeat(32));
+    await sendTestPush(db, owner, push);
+    expect(pushed.map(({ token }) => token)).toEqual([phone]);
   });
 });

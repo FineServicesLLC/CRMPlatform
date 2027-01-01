@@ -1,21 +1,25 @@
+import { applePush, type PushSender } from "./apple-push";
 import { formatPhone, normalizePhone, type Actor } from "./contacts";
 import type { Senders } from "./conversations";
 import type { Db } from "./db";
 import { FacebookError, mapLead, type LeadDetails, type MappedLead } from "./facebook-leads";
+import { sendToPhones } from "./push-devices";
 
 /**
- * Tells the business itself, by text and by email, the moment a Facebook lead
+ * Tells the business itself, by text, by email and on the iPhone app, the moment a Facebook lead
  * lands. Nothing here ever writes to the lead: the only addresses used are the
- * ones an admin saved in Settings.
+ * ones an admin saved in Settings and the phones admins turned alerts on for.
  */
 
 const MAX_ATTEMPTS = 5;
 const TEXT_LIMIT = 480;
+const PUSH_LIMIT = 300;
 
 export type LeadAlerts = { phone: string | null; email: string | null; lastSentAt: Date | null; lastError: string | null };
 
 type SendersFor = (locationId: string) => Promise<Senders>;
 type Message = { subject: string; text: string; email: string };
+type LeadMessage = Message & { push: { title: string; body: string } };
 
 async function requireAdmin(client: import("pg").PoolClient, actor: Actor): Promise<void> {
   const row = await client.query("select 1 from location_users where location_id = $1 and user_id = $2 and role = 'admin'", [
@@ -63,7 +67,7 @@ const plain = (value: string) =>
     .replace(/\u2026/g, "...");
 
 /** What the alert says: who, how to call them, what they want, and where to open them. */
-export function leadMessage(lead: MappedLead, link: string): Message {
+export function leadMessage(lead: MappedLead, link: string): LeadMessage {
   const name = [lead.firstName, lead.lastName].filter(Boolean).join(" ") || "No name given";
   const phone = formatPhone(lead.phone) || "no phone number";
   const place = [lead.address1, lead.city, lead.postalCode].filter(Boolean).join(", ");
@@ -79,7 +83,8 @@ export function leadMessage(lead: MappedLead, link: string): Message {
     text = next;
   }
   const email = [head, lead.email ? `Email: ${lead.email}` : "", place ? `Address: ${place}` : "", ...answers, "", `Open in Pipeline HQ: ${link}`];
-  return { subject: `New lead: ${name}, ${phone}`, text: text + ending, email: email.filter((line, index) => line || index === email.length - 2).join("\n") };
+  const push = { title: `New lead: ${name}`.slice(0, 100), body: [phone, place, ...answers].filter(Boolean).join("\n").slice(0, PUSH_LIMIT) };
+  return { subject: `New lead: ${name}, ${phone}`, text: text + ending, email: email.filter((line, index) => line || index === email.length - 2).join("\n"), push };
 }
 
 /** Sends over every channel that was asked for. One working channel counts as told. */
@@ -145,37 +150,68 @@ export async function sendTestAlert(db: Db, actor: Actor, sendersFor: SendersFor
  * first, so two requests at once cannot both send it. Leads from before alerts
  * were set up, or more than a day old, are left alone.
  */
-export async function sendDueLeadAlerts(db: Db, sendersFor: SendersFor, siteBase: string, limit = 10): Promise<number> {
+export async function sendDueLeadAlerts(db: Db, sendersFor: SendersFor, siteBase: string, push: PushSender = applePush, limit = 10): Promise<number> {
   const due = await db.asSystem(async (client) => {
     const rows = await client.query(
-      `update facebook_leads l set alert_claimed_at = now(), alert_attempts = l.alert_attempts + 1
-         from lead_alerts a
-        where a.location_id = l.location_id and l.id in (
-          select w.id from facebook_leads w join lead_alerts wa on wa.location_id = w.location_id
-           where w.status = 'imported' and w.alerted_at is null and w.details is not null and w.contact_id is not null
-             and w.alert_attempts < $1 and w.received_at >= wa.date_added and w.received_at > now() - interval '1 day'
-             and (w.alert_claimed_at is null or w.alert_claimed_at < now() - interval '2 minutes')
-           order by w.received_at limit $2 for update of w skip locked)
-        returning l.id, l.location_id, l.contact_id, l.details, a.phone, a.email`,
+      `with claimed as (
+         update facebook_leads l set alert_claimed_at = now(), alert_attempts = l.alert_attempts + 1
+          where l.id in (
+            select w.id from facebook_leads w
+             where w.status = 'imported' and w.alerted_at is null and w.details is not null and w.contact_id is not null
+               and w.alert_attempts < $1 and w.received_at > now() - interval '1 day'
+               and (w.alert_claimed_at is null or w.alert_claimed_at < now() - interval '2 minutes')
+               and (exists (select 1 from lead_alerts a where a.location_id = w.location_id and a.date_added <= w.received_at)
+                 or exists (select 1 from push_devices d join location_users m on m.location_id = d.location_id and m.user_id = d.user_id and m.role = 'admin'
+                             where d.location_id = w.location_id and d.date_added <= w.received_at))
+             order by w.received_at limit $2 for update of w skip locked)
+         returning l.id, l.location_id, l.contact_id, l.details, l.received_at)
+       select c.id, c.location_id, c.contact_id, c.details, a.phone, a.email,
+              array(select d.token from push_devices d
+                      join location_users m on m.location_id = d.location_id and m.user_id = d.user_id and m.role = 'admin'
+                     where d.location_id = c.location_id and d.date_added <= c.received_at) as tokens
+         from claimed c left join lead_alerts a on a.location_id = c.location_id and a.date_added <= c.received_at`,
       [MAX_ATTEMPTS, limit],
     );
-    return rows.rows as { id: string; location_id: string; contact_id: string; details: LeadDetails; phone: string | null; email: string | null }[];
+    return rows.rows as {
+      id: string;
+      location_id: string;
+      contact_id: string;
+      details: LeadDetails;
+      phone: string | null;
+      email: string | null;
+      tokens: string[];
+    }[];
   });
   let told = 0;
   for (const row of due) {
-    const message = leadMessage(mapLead(row.details), `${siteBase}/contacts/${row.contact_id}`);
-    let outcome: { sent: string[]; problems: string[] };
-    try {
-      outcome = await deliver(await sendersFor(row.location_id), row, message);
-    } catch (error) {
-      outcome = { sent: [], problems: [error instanceof Error ? error.message : "Could not be sent."] };
-    }
-    if (outcome.sent.length) {
+    const path = `/contacts/${row.contact_id}`;
+    const message = leadMessage(mapLead(row.details), `${siteBase}${path}`);
+    // Separate, so a broken mailbox never holds up the phone, or the reverse.
+    const [written, phones] = await Promise.all([
+      row.phone || row.email ? deliverFrom(sendersFor, row.location_id, row, message) : null,
+      row.tokens.length ? sendToPhones(db, row.tokens, { id: row.id, path, ...message.push }, push) : null,
+    ]);
+    if (written?.sent.length || phones?.sent) {
       await db.asSystem((client) => client.query("update facebook_leads set alerted_at = now() where id = $1", [row.id]));
       told++;
     }
-    if (outcome.problems.length) console.error("lead alert problem", row.id, outcome.problems.join(" "));
-    await record(db, row.location_id, outcome);
+    const problems = [...(written?.problems ?? []), ...(phones?.problems ?? [])];
+    if (problems.length) console.error("lead alert problem", row.id, problems.join(" "));
+    if (written) await record(db, row.location_id, written);
   }
   return told;
+}
+
+/** Like deliver, but a failure to open the mailbox or texting service is a problem to report, not a crash. */
+async function deliverFrom(
+  sendersFor: SendersFor,
+  locationId: string,
+  to: { phone: string | null; email: string | null },
+  message: Message,
+): Promise<{ sent: string[]; problems: string[] }> {
+  try {
+    return await deliver(await sendersFor(locationId), to, message);
+  } catch (error) {
+    return { sent: [], problems: [error instanceof Error ? error.message : "Could not be sent."] };
+  }
 }
