@@ -5,8 +5,25 @@ name: TestFlight status
 # groups have them) and writes the answer to the run summary. It answers the
 # export compliance question ("no non-exempt encryption") on any build stuck on
 # it, and puts processed builds in every internal tester group.
+# Give an email to also invite that person as an outside tester: the newest
+# processed build goes to the outside group (sent to Apple's beta review if it
+# needs it) and Apple emails them the TestFlight invite.
 on:
   workflow_dispatch:
+    inputs:
+      invite_email:
+        description: Email of an outside tester to invite (optional)
+        required: false
+      invite_first_name:
+        description: Their first name
+        required: false
+      invite_last_name:
+        description: Their last name
+        required: false
+      outside_group:
+        description: Outside tester group to use
+        required: false
+        default: Outside testers
 
 permissions:
   contents: read
@@ -26,4 +43,4 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           BUNDLE_ID: com.fineservicesllc.pipelinehq
-        run: node .github/scripts/testflight-status.mjs >> "$GITHUB_STEP_SUMMARY"
+        run: node .github/scripts/testflight-status.mjs
