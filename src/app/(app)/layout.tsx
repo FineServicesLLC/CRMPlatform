@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { LeadPush } from "@/components/lead-push";
 import { Nav, PhoneTabs } from "@/components/nav";
 import { ThemeSync } from "@/components/theme";
 import { initials } from "@/lib/format";
@@ -26,6 +27,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </form>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col bg-surface pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:overflow-y-auto md:bg-transparent md:pb-0">
+        <Suspense>
+          <AdminLeadPush />
+        </Suspense>
         {children}
       </main>
       <Suspense>
@@ -33,6 +37,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
     </div>
   );
+}
+
+/** In the iPhone app, offers an admin a notification for each new lead. Shows nothing in a browser. */
+async function AdminLeadPush() {
+  const user = await requireUser();
+  return user.role === "admin" ? <LeadPush userId={user.userId} /> : null;
 }
 
 async function Who() {

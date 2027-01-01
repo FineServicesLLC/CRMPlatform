@@ -7,8 +7,10 @@ import { getConnection, listLeads, verifyToken } from "@/lib/facebook-leads";
 import { formatDateTime } from "@/lib/format";
 import { formatPhone } from "@/lib/contacts";
 import { getLeadAlerts } from "@/lib/lead-alerts";
+import { getPushStatus } from "@/lib/push-devices";
 import { listPipelines } from "@/lib/opportunities";
 import { requireUser } from "@/lib/session";
+import { PhoneAlerts } from "@/components/lead-push";
 import { SettingsHeader } from "../settings-header";
 import { removeConnectionAction, retryLeadsAction } from "./actions";
 import { AlertsForm, AppForm, PagePicker, StageForm } from "./forms";
@@ -38,12 +40,13 @@ async function Facebook({ searchParams }: Pick<PageProps<"/settings/facebook">, 
   const actor = { userId: user.userId, locationId: user.locationId };
   const params = await searchParams;
   const outcome = first(params.fb);
-  const [app, connection, pipelines, leads, alerts] = await Promise.all([
+  const [app, connection, pipelines, leads, alerts, push] = await Promise.all([
     getApp(db(), actor),
     getConnection(db(), actor),
     listPipelines(db(), actor),
     listLeads(db(), actor),
     getLeadAlerts(db(), actor),
+    getPushStatus(db(), actor),
   ]);
   const stages = pipelines.flatMap((pipeline) =>
     pipeline.stages.map((stage) => ({ value: `${pipeline.id}:${stage.id}`, label: `${pipeline.name}: ${stage.name}` })),
@@ -118,13 +121,22 @@ async function Facebook({ searchParams }: Pick<PageProps<"/settings/facebook">, 
           <p className="mb-4 mt-1 text-sm text-muted">
             Sent to you the moment a Facebook lead lands, with their name, number and answers. Customers never get these.
           </p>
+          <div className="mb-5 border-b border-line pb-5">
+            <PhoneAlerts userId={user.userId} phones={push.phones} />
+            {push.lastError ? (
+              <p role="alert" className="mt-3 text-sm text-danger">
+                Last iPhone alert had a problem: {push.lastError}
+              </p>
+            ) : null}
+            {push.lastSentAt ? <p className="mt-3 text-xs text-muted">Last iPhone alert sent {formatDateTime(push.lastSentAt, user.timezone)}</p> : null}
+          </div>
           <AlertsForm phone={formatPhone(alerts?.phone ?? null)} email={alerts?.email ?? ""} />
           {alerts?.lastError ? (
             <p role="alert" className="mt-3 text-sm text-danger">
               Last alert had a problem. {alerts.lastError}
             </p>
           ) : null}
-          {alerts?.lastSentAt ? <p className="mt-3 text-xs text-muted">Last alert sent {formatDateTime(alerts.lastSentAt, user.timezone)}</p> : null}
+          {alerts?.lastSentAt ? <p className="mt-3 text-xs text-muted">Last text or email sent {formatDateTime(alerts.lastSentAt, user.timezone)}</p> : null}
         </section>
 
         {app?.platform ? null : (

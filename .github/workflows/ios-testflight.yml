@@ -116,7 +116,7 @@ jobs:
             GOOGLE_IOS_URL_SCHEME="$scheme" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}"
 
-      - name: Check the app carries Sign in with Apple and the Google return address
+      - name: Check the app carries Sign in with Apple, notifications and the Google return address
         run: |
           bundle="$RUNNER_TEMP/PipelineHQ.xcarchive/Products/Applications/App.app"
           codesign -d --entitlements :- "$bundle" > "$RUNNER_TEMP/entitlements.plist"
@@ -124,11 +124,15 @@ jobs:
             echo "::error::The archived app is missing the Sign in with Apple entitlement."
             exit 1
           fi
+          if ! grep -q aps-environment "$RUNNER_TEMP/entitlements.plist"; then
+            echo "::error::The archived app is missing the push notifications entitlement."
+            exit 1
+          fi
           if ! /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$bundle/Info.plist" | grep -q '^com.googleusercontent.apps.'; then
             echo "::error::The app has no Google sign-in return address."
             exit 1
           fi
-          echo "Sign in with Apple entitlement and Google URL scheme are both present."
+          echo "Sign in with Apple, notifications and the Google URL scheme are all present."
 
       - name: Upload to TestFlight
         run: |
