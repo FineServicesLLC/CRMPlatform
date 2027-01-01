@@ -1,5 +1,8 @@
 import { after } from "next/server";
 import { db } from "./db";
+import { siteBase } from "./facebook-connect";
+import { sendDueLeadAlerts } from "./lead-alerts";
+import { sendersFor } from "./message-services";
 import { runDueWorkflows } from "./workflows";
 
 /**
@@ -25,6 +28,17 @@ export function kickCampaigns(): void {
       await runDueCampaigns(db());
     } catch (error) {
       console.error("campaign messages failed to send", error);
+    }
+  });
+}
+
+/** Tells the business about leads that just landed, once the reply has gone out. */
+export function kickLeadAlerts(): void {
+  after(async () => {
+    try {
+      await sendDueLeadAlerts(db(), (locationId) => sendersFor(db(), locationId), siteBase());
+    } catch (error) {
+      console.error("lead alerts failed to send", error);
     }
   });
 }

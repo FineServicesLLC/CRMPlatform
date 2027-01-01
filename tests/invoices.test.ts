@@ -250,7 +250,7 @@ describe("an invoice", () => {
       openEstimatesCents: 180000,
       openEstimates: 1,
     });
-    expect((await inv.getMoneySummary(db, owner, "America/Chicago", new Date("2027-01-05T18:00:00Z"))).paidThisMonthCents).toBe(0);
+    expect((await inv.getMoneySummary(db, owner, "America/Chicago", new Date("2037-01-05T18:00:00Z"))).paidThisMonthCents).toBe(0);
     expect(await inv.getMoneySummary(db, outsider, "America/Chicago", now)).toMatchObject({ owedCents: 0, paidThisMonthCents: 0 });
     expect((await inv.listInvoices(db, owner, "invoice")).map((row) => [row.number, row.status, row.paidCents])).toEqual([[2, "sent", 160000]]);
     expect((await inv.listForContact(db, owner, ada)).length).toBe(3);

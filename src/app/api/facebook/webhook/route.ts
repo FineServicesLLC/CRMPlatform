@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { platformApp } from "@/lib/facebook-connect";
-import { kickWorkflows } from "@/lib/workflow-kick";
+import { kickLeadAlerts, kickWorkflows } from "@/lib/workflow-kick";
 import {
   processLead,
   readNotices,
@@ -64,6 +64,7 @@ export async function POST(request: Request) {
   for (const id of stored) await processLead(database, graph, id);
   // A quiet moment to pick up any lead that failed earlier.
   if (!stored.length) await retryPending(database, graph, null, 5);
+  kickLeadAlerts();
   // A new lead may start a workflow; do its first steps without waiting for a visit.
   kickWorkflows();
   return new Response("OK");
