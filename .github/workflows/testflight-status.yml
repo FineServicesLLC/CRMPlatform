@@ -7,7 +7,9 @@ name: TestFlight status
 # it, and puts processed builds in every internal tester group.
 # Give an email to also invite that person as an outside tester: the newest
 # processed build goes to the outside group (sent to Apple's beta review if it
-# needs it) and Apple emails them the TestFlight invite.
+# needs it) and Apple emails them the TestFlight invite. Someone already
+# invited is reported, not emailed again. A public link limit turns on the
+# outside group's join link.
 on:
   workflow_dispatch:
     inputs:
@@ -24,6 +26,13 @@ on:
         description: Outside tester group to use
         required: false
         default: Outside testers
+      check_only:
+        description: Only report the tester and the group; change nothing in outside testing
+        type: boolean
+        default: false
+      public_link_limit:
+        description: Turn on the outside group's public link for this many testers (optional)
+        required: false
 
 permissions:
   contents: read

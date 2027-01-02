@@ -82,108 +82,180 @@ for (const b of builds.data) {
 if (!fixes) log("- Nothing needed fixing.");
 log(`\nInternal groups: ${internal.map((g) => g.attributes.name).join(", ") || "none"}`);
 
-// Optional: invite one outside tester to the newest processed build.
+// Every tester group, so a run shows which one to use and whether its public link is on.
+log("\n### Tester groups\n");
+for (const g of groups.data) {
+  const a = g.attributes;
+  const link = a.publicLinkEnabled && a.publicLink ? `${a.publicLink}${a.publicLinkLimitEnabled ? ` (limit ${a.publicLinkLimit})` : " (no limit)"}` : "off";
+  log(`- ${a.name}: ${a.isInternalGroup ? "internal" : "outside"}, public link ${link}`);
+}
+
+// Optional: look up or invite one outside tester, and turn on the group's public link.
 const inviteEmail = inputs.invite_email?.trim();
-if (inviteEmail) {
+const checkOnly = String(inputs.check_only) === "true";
+const linkLimit = Number.parseInt(inputs.public_link_limit ?? "", 10);
+// Apple's errors can quote the address; keep it out of the summary.
+const safe = (error) => String(error.message ?? error).replaceAll(inviteEmail || "\u0000", "<tester>").slice(0, 1500);
+
+if (inviteEmail || linkLimit > 0) {
   const groupName = inputs.outside_group?.trim() || "Outside testers";
   const outside = groups.data.find((g) => !g.attributes.isInternalGroup && g.attributes.name === groupName);
   if (!outside) throw new Error(`No outside tester group called "${groupName}"`);
-  log(`\n### Outside tester invite (${groupName})\n`);
+  log(`\n### Outside testing (${groupName})${checkOnly ? ", check only, nothing changed" : ""}\n`);
 
   const newest = builds.data.find((b) => b.attributes.processingState === "VALID");
   if (!newest) throw new Error("No processed build yet; try again in a few minutes.");
   const version = newest.attributes.version;
   const have = new Set((newest.relationships.betaGroups?.data ?? []).map((g) => g.id));
   if (!have.has(outside.id)) {
-    await api(`/betaGroups/${outside.id}/relationships/builds`, {
-      method: "POST",
-      body: JSON.stringify({ data: [{ type: "builds", id: newest.id }] }),
-    });
-    log(`- Build ${version}: added to "${groupName}".`);
+    if (checkOnly) {
+      log(`- Build ${version} is not in "${groupName}" yet.`);
+    } else {
+      await api(`/betaGroups/${outside.id}/relationships/builds`, {
+        method: "POST",
+        body: JSON.stringify({ data: [{ type: "builds", id: newest.id }] }),
+      });
+      log(`- Build ${version}: added to "${groupName}".`);
+    }
   }
 
-  const notes = await api(`/builds/${newest.id}/betaBuildLocalizations`);
-  if (!notes.data.some((l) => l.attributes.whatsNew)) {
-    const text = "Try signing in with Google or Apple, then add a contact, a job and a calendar event.";
-    const existing = notes.data[0];
-    await api(existing ? `/betaBuildLocalizations/${existing.id}` : "/betaBuildLocalizations", {
-      method: existing ? "PATCH" : "POST",
-      body: JSON.stringify(
-        existing
-          ? { data: { type: "betaBuildLocalizations", id: existing.id, attributes: { whatsNew: text } } }
-          : {
-              data: {
-                type: "betaBuildLocalizations",
-                attributes: { locale: "en-US", whatsNew: text },
-                relationships: { build: { data: { type: "builds", id: newest.id } } },
+  if (!checkOnly) {
+    const notes = await api(`/builds/${newest.id}/betaBuildLocalizations`);
+    if (!notes.data.some((l) => l.attributes.whatsNew)) {
+      const text = "Try signing in with Google or Apple, then add a contact, a job and a calendar event.";
+      const existing = notes.data[0];
+      await api(existing ? `/betaBuildLocalizations/${existing.id}` : "/betaBuildLocalizations", {
+        method: existing ? "PATCH" : "POST",
+        body: JSON.stringify(
+          existing
+            ? { data: { type: "betaBuildLocalizations", id: existing.id, attributes: { whatsNew: text } } }
+            : {
+                data: {
+                  type: "betaBuildLocalizations",
+                  attributes: { locale: "en-US", whatsNew: text },
+                  relationships: { build: { data: { type: "builds", id: newest.id } } },
+                },
               },
-            },
-      ),
-    });
-    log(`- Build ${version}: added "What to Test" notes.`);
+        ),
+      });
+      log(`- Build ${version}: added "What to Test" notes.`);
+    }
   }
 
-  const detail = await api(`/builds/${newest.id}/buildBetaDetail`);
-  const externalState = detail.data.attributes.externalBuildState;
-  if (["READY_FOR_BETA_SUBMISSION", "MISSING_EXPORT_COMPLIANCE"].includes(externalState)) {
+  const externalState = async () => (await api(`/builds/${newest.id}/buildBetaDetail`)).data.attributes.externalBuildState;
+  const before = await externalState();
+  if (!checkOnly && ["READY_FOR_BETA_SUBMISSION", "MISSING_EXPORT_COMPLIANCE"].includes(before)) {
     await api("/betaAppReviewSubmissions", {
       method: "POST",
       body: JSON.stringify({
         data: { type: "betaAppReviewSubmissions", relationships: { build: { data: { type: "builds", id: newest.id } } } },
       }),
     });
-    log(`- Build ${version}: sent to Apple's beta review (usually under a day).`);
+    log(`- Build ${version}: sent to Apple's beta review (usually under a day). State now: ${await externalState()}.`);
   } else {
-    log(`- Build ${version}: outside testing state is ${externalState}.`);
+    log(`- Build ${version}: outside testing state is ${before}.`);
   }
 
-  const found = await api(`/betaTesters?filter[email]=${encodeURIComponent(inviteEmail)}`);
-  const tester = found.data[0];
-  if (tester) {
-    const theirs = await api(`/betaTesters/${tester.id}/betaGroups`);
-    log(`- Tester already known to Apple (invite state: ${tester.attributes.state ?? "?"}, groups: ${theirs.data.map((g) => g.attributes.name).join(", ") || "none"}).`);
-    if (!theirs.data.some((g) => g.id === outside.id)) {
+  if (inviteEmail) {
+    // Only this app's record counts: the same person can be a tester of other apps.
+    const lookup = async () => {
+      const found = await api(`/betaTesters?filter[email]=${encodeURIComponent(inviteEmail)}&filter[apps]=${app.id}`);
+      const tester = found.data[0];
+      if (!tester) return {};
+      const theirs = await api(`/betaTesters/${tester.id}/betaGroups?limit=50`);
+      return { tester, inGroups: theirs.data.filter((g) => groups.data.some((x) => x.id === g.id)) };
+    };
+    const describe = ({ tester, inGroups }) =>
+      `invite state ${tester.attributes.state ?? "?"}, invite type ${tester.attributes.inviteType ?? "?"}, groups: ${inGroups.map((g) => g.attributes.name).join(", ") || "none"}`;
+
+    let known = await lookup();
+    const sent = ["INVITED", "ACCEPTED", "INSTALLED"];
+    if (!known.tester) {
+      log("- Tester is not on this app's tester list.");
+    } else {
+      log(`- Tester is already on this app's list (${describe(known)}).`);
+    }
+
+    const inOutside = known.tester && known.inGroups.some((g) => g.id === outside.id);
+    if (checkOnly) {
+      // Report only.
+    } else if (inOutside && sent.includes(known.tester.attributes.state)) {
+      log("- Already invited to this group, so no second email was sent.");
+    } else {
       try {
-        await api(`/betaGroups/${outside.id}/relationships/betaTesters`, {
-          method: "POST",
-          body: JSON.stringify({ data: [{ type: "betaTesters", id: tester.id }] }),
-        });
+        if (!known.tester) {
+          await api("/betaTesters", {
+            method: "POST",
+            body: JSON.stringify({
+              data: {
+                type: "betaTesters",
+                attributes: {
+                  email: inviteEmail,
+                  firstName: inputs.invite_first_name?.trim() || undefined,
+                  lastName: inputs.invite_last_name?.trim() || undefined,
+                },
+                relationships: { betaGroups: { data: [{ type: "betaGroups", id: outside.id }] } },
+              },
+            }),
+          });
+          log(`- Added the tester to "${groupName}".`);
+        } else if (!inOutside) {
+          await api(`/betaGroups/${outside.id}/relationships/betaTesters`, {
+            method: "POST",
+            body: JSON.stringify({ data: [{ type: "betaTesters", id: known.tester.id }] }),
+          });
+          log(`- Added the tester to "${groupName}".`);
+        }
       } catch (error) {
-        log(`- Could not add them to the group: ${String(error.message).replaceAll(inviteEmail, "<tester>").slice(0, 1500)}`);
+        log(`- Could not add the tester: ${safe(error)}`);
         throw error;
       }
+      known = await lookup();
+      // Apple emails on its own when the build is approved. Ask for the email only if it has not gone out.
+      if (known.tester && !sent.includes(known.tester.attributes.state)) {
+        try {
+          await api("/betaTesterInvitations", {
+            method: "POST",
+            body: JSON.stringify({
+              data: {
+                type: "betaTesterInvitations",
+                relationships: {
+                  app: { data: { type: "apps", id: app.id } },
+                  betaTester: { data: { type: "betaTesters", id: known.tester.id } },
+                },
+              },
+            }),
+          });
+          log("- Asked Apple to send the TestFlight invite email.");
+        } catch (error) {
+          log(`- Apple did not send the email yet (it goes out once the build is approved for outside testing): ${safe(error)}`);
+        }
+        known = await lookup();
+      }
+      if (known.tester) log(`- Tester now: ${describe(known)}.`);
     }
-    // Send the TestFlight email again, so they have the link in hand.
-    await api("/betaTesterInvitations", {
-      method: "POST",
-      body: JSON.stringify({
-        data: {
-          type: "betaTesterInvitations",
-          relationships: {
-            app: { data: { type: "apps", id: app.id } },
-            betaTester: { data: { type: "betaTesters", id: tester.id } },
-          },
-        },
-      }),
-    });
-    log("- Apple re-sent the TestFlight invite email.");
-  } else {
-    await api("/betaTesters", {
-      method: "POST",
-      body: JSON.stringify({
-        data: {
-          type: "betaTesters",
-          attributes: {
-            email: inviteEmail,
-            firstName: inputs.invite_first_name?.trim() || undefined,
-            lastName: inputs.invite_last_name?.trim() || undefined,
-          },
-          relationships: { betaGroups: { data: [{ type: "betaGroups", id: outside.id }] } },
-        },
-      }),
-    });
   }
-  log(`- Invited the tester to "${groupName}". Apple emails the invite once the build is approved for outside testing.`);
-  const g = outside.attributes;
-  log(`- Public link: ${g.publicLinkEnabled && g.publicLink ? g.publicLink : "off"}`);
+
+  // The public link is a join address anyone holding it can use, up to the limit.
+  let g = outside.attributes;
+  if (!checkOnly && linkLimit > 0 && !(g.publicLinkEnabled && g.publicLinkLimitEnabled && g.publicLinkLimit === linkLimit)) {
+    try {
+      const changed = await api(`/betaGroups/${outside.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          data: {
+            type: "betaGroups",
+            id: outside.id,
+            attributes: { publicLinkEnabled: true, publicLinkLimitEnabled: true, publicLinkLimit: linkLimit },
+          },
+        }),
+      });
+      g = changed.data.attributes;
+      log(`- Public link turned on, limited to ${linkLimit} testers.`);
+    } catch (error) {
+      log(`- Could not turn on the public link: ${safe(error)}`);
+    }
+  }
+  log(`- Public link: ${g.publicLinkEnabled && g.publicLink ? `${g.publicLink}${g.publicLinkLimitEnabled ? ` (limit ${g.publicLinkLimit})` : ""}` : "off"}`);
+  log(`- Checked ${new Date().toLocaleString("en-US", { timeZone: "America/Chicago", dateStyle: "medium", timeStyle: "short" })} Chicago time.`);
 }
